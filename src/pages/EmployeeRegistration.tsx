@@ -36,6 +36,10 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
   employees = []
 }) => {
   const [currentStep, setCurrentStep] = useState(1);
+  const [showSenhaModal, setShowSenhaModal] = useState(false);
+  const [novaSenha, setNovaSenha] = useState('');
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [novoPin, setNovoPin] = useState('');
   
   // Refs para navegação entre inputs
   const matriculaRef = useRef<HTMLInputElement>(null);
@@ -69,7 +73,11 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
     cargo: '',
     turno: '',
     criarDiasApartirDe: '03/02/2026',
-    loja: ''
+    loja: '',
+    senha: '',
+    pin: '',
+    enviarInfosPorEmail: '',
+    enviarEmailBoasVindas: ''
   });
 
   const [cargoOptions, setCargoOptions] = useState<{ label: string; value: string }[]>([
@@ -154,7 +162,11 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
         cargo: editingEmployee.cargo || '',
         turno: editingEmployee.turno || '',
         criarDiasApartirDe: editingEmployee.criarDiasApartirDe || '03/02/2026',
-        loja: editingEmployee.loja || ''
+        loja: editingEmployee.loja || '',
+        senha: '',
+        pin: '',
+        enviarInfosPorEmail: '',
+        enviarEmailBoasVindas: ''
       });
       setCurrentStep(1);
       setErrors((prev) => ({
@@ -189,7 +201,11 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
         cargo: '',
         turno: '',
         criarDiasApartirDe: '03/02/2026',
-        loja: ''
+        loja: '',
+        senha: '',
+        pin: '',
+        enviarInfosPorEmail: '',
+        enviarEmailBoasVindas: ''
       });
       setCurrentStep(1);
       setErrors((prev) => ({
@@ -411,6 +427,21 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
             </div>
             <span className="text-gray-900 font-medium">Jornada</span>
           </button>
+          <button
+            type="button"
+            className={`flex items-center gap-3 px-6 py-3 rounded-lg focus:outline-none transition ${currentStep === 3 ? 'bg-white shadow' : 'bg-gray-200'} ${Boolean(formData.dataAdmissao) && Boolean(formData.loja) && Boolean(formData.equipe) && Boolean(formData.cargo) && Boolean(formData.turno) ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
+            disabled={currentStep === 3 || !(Boolean(formData.dataAdmissao) && Boolean(formData.loja) && Boolean(formData.equipe) && Boolean(formData.cargo) && Boolean(formData.turno))}
+            onClick={() => {
+              if (Boolean(formData.dataAdmissao) && Boolean(formData.loja) && Boolean(formData.equipe) && Boolean(formData.cargo) && Boolean(formData.turno)) {
+                setCurrentStep(3)
+              }
+            }}
+          >
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${currentStep === 3 ? 'bg-gray-800 text-white' : 'bg-gray-400 text-gray-700'}`}>
+              3
+            </div>
+            <span className="text-gray-900 font-medium">Acesso</span>
+          </button>
         </div>
 
         {/* Form Container */}
@@ -429,10 +460,13 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                   <input
                     ref={matriculaRef}
                     type="text"
+                    placeholder="Digite"
                     value={formData.matricula}
-                    readOnly
-                    disabled
-                    className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 cursor-not-allowed"
+                    onChange={(e) => {
+                      setFormData({...formData, matricula: e.target.value});
+                      setErrors({...errors, matricula: false});
+                    }}
+                    className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-500"
                   />
                 </div>
 
@@ -757,8 +791,174 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                 </button>
                 <button
                   ref={finishButtonRef}
-                  onClick={handleFinish}
+                  onClick={() => setCurrentStep(3)}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white px-12 py-3 rounded font-medium"
+                >
+                  Próximo
+                </button>
+              </div>
+            </div>
+          )}
+          {currentStep === 3 && (
+            <div>
+              <h2 className="text-2xl font-semibold text-gray-900 mb-2">3. Acesso</h2>
+              <p className="text-gray-500 mb-8">Defina o acesso e recebimento de e-mail de boas-vindas</p>
+
+              <div className="grid grid-cols-2 gap-8 mb-8">
+                {/* Defina a senha de acesso */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-gray-700 text-sm font-medium">
+                      Defina a senha de acesso
+                    </label>
+                    {editingEmployee && (
+                      <button
+                        type="button"
+                        onClick={() => setShowSenhaModal(true)}
+                        className="text-blue-600 text-xs font-semibold hover:underline"
+                      >
+                        Alterar senha
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-gray-500 text-xs mb-3">Senha de acesso ao Aplicativo MarQ ou portal colaborador MarQWe</p>
+                  <input
+                    type="password"
+                    value={formData.senha}
+                    onChange={(e) => setFormData({...formData, senha: e.target.value})}
+                    placeholder="••••••••"
+                    className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-400"
+                  />
+                  <p className="text-gray-500 text-xs mt-2">O funcionário pode alterá-la caso necessário.</p>
+                </div>
+
+                {/* Defina o PIN */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-gray-700 text-sm font-medium">
+                      Defina o PIN (4 números)
+                    </label>
+                    {editingEmployee && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPinModal(true)}
+                        className="text-blue-600 text-xs font-semibold hover:underline"
+                      >
+                        Alterar PIN
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-gray-500 text-xs mb-3">O funcionário irá usar para marcar o ponto no MarQTab</p>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    value={formData.pin}
+                    onChange={(e) => setFormData({...formData, pin: e.target.value.replace(/[^0-9]/g, '')})}
+                    placeholder="0000"
+                    className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-400"
+                  />
+                  <p className="text-gray-500 text-xs mt-2">Sugerimos o registro dos 4 primeiros números do CPF do funcionário.</p>
+                </div>
+              </div>
+
+              {/* Alertas */}
+              <div className="space-y-4 mb-8">
+                {/* Enviar informações de acesso e email de boas-vindas - Apenas no cadastro inicial */}
+                {!editingEmployee && (
+                  <div className="border-t border-b border-gray-200 bg-white">
+                    {/* Enviar informações de acesso por e-mail */}
+                    <div className="p-4 border-b border-gray-200">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-gray-900 font-semibold text-sm">Deseja enviar as informações de acesso para o funcionário por e-mail?</p>
+                          <p className="text-gray-600 text-xs mt-1">As informações enviadas serão PIN e senha de acesso.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setFormData({...formData, enviarInfosPorEmail: 'Sim'})}
+                            className={`px-8 py-2 rounded font-semibold text-sm transition ${
+                              formData.enviarInfosPorEmail === 'Sim'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            Sim
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFormData({...formData, enviarInfosPorEmail: 'Não'})}
+                            className={`px-8 py-2 rounded font-semibold text-sm transition ${
+                              formData.enviarInfosPorEmail === 'Não'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            Não
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Enviar email de boas-vindas */}
+                    <div className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-gray-900 font-semibold text-sm">Deseja enviar email de boas-vindas para o funcionário?</p>
+                          <p className="text-gray-600 text-xs mt-1">Nosso e-mail de boas-vindas contém instruções gerais de uso do sistema.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setFormData({...formData, enviarEmailBoasVindas: 'Sim'})}
+                            className={`px-8 py-2 rounded font-semibold text-sm transition ${
+                              formData.enviarEmailBoasVindas === 'Sim'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            Sim
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFormData({...formData, enviarEmailBoasVindas: 'Não'})}
+                            className={`px-8 py-2 rounded font-semibold text-sm transition ${
+                              formData.enviarEmailBoasVindas === 'Não'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            Não
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-pink-50 border border-pink-200 rounded-lg p-4">
+                  <p className="text-pink-700 text-sm">
+                    <span className="font-semibold">ATENÇÃO:</span> Sua empresa possui muitos funcionários? Nós importamos pra você! Fale com nosso suporte.
+                  </p>
+                </div>
+                <div className="bg-pink-50 border border-pink-200 rounded-lg p-4">
+                  <p className="text-pink-700 text-sm">
+                    <span className="font-semibold">ATENÇÃO:</span> Você sabia que na MarQ, você pode fazer o processo de admissão com todos os documentos online? <button type="button" className="text-blue-600 font-semibold hover:underline">Clique aqui</button> e saiba mais.
+                  </p>
+                </div>
+              </div>
+
+              {/* Botões */}
+              <div className="mt-8 flex justify-between">
+                <button
+                  onClick={() => setCurrentStep(2)}
+                  className="bg-white border border-gray-300 text-gray-700 px-12 py-3 rounded font-medium hover:bg-gray-50"
+                >
+                  Voltar
+                </button>
+                <button
+                  onClick={handleFinish}
+                  className="bg-green-500 hover:bg-green-600 text-white px-12 py-3 rounded font-medium"
                 >
                   Finalizar
                 </button>
@@ -766,6 +966,150 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
             </div>
           )}
         </div>
+
+        {/* Modal Redefinir Senha */}
+        {showSenhaModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg shadow-lg p-6 w-96">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Redefinir senha</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSenhaModal(false)
+                    setNovaSenha('')
+                  }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  ×
+                </button>
+              </div>
+              <p className="text-gray-600 text-sm mb-6">
+                Você tem certeza que deseja redefinir a senha do funcionário?
+              </p>
+              <div className="mb-6">
+                <label className="block text-gray-700 text-sm font-medium mb-2">
+                  Nova Senha <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="password"
+                  value={novaSenha}
+                  onChange={(e) => setNovaSenha(e.target.value)}
+                  placeholder="Digite"
+                  className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900"
+                />
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormData({...formData, senha: novaSenha})
+                    setShowSenhaModal(false)
+                    setNovaSenha('')
+                  }}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-medium"
+                >
+                  Atualizar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSenhaModal(false)
+                    setNovaSenha('')
+                  }}
+                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded font-medium"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Redefinir PIN */}
+        {showPinModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg shadow-lg p-8 w-96">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-lg font-semibold text-gray-900">Alteração de PIN</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPinModal(false)
+                    setNovoPin('')
+                  }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  ×
+                </button>
+              </div>
+              
+              {/* Texto informativo */}
+              <div className="mb-6 flex gap-2">
+                <svg className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 16v-4M12 8h.01" />
+                </svg>
+                <p className="text-blue-600 text-sm">
+                  PIN é um código numérico único de até 4 caracteres que pode ser usado para marcar ponto via MarQTab.
+                </p>
+              </div>
+
+              {/* PIN atual */}
+              <div className="mb-6">
+                <label className="block text-gray-700 text-sm font-medium mb-2">
+                  PIN atual
+                </label>
+                <input
+                  type="text"
+                  value={formData.pin}
+                  readOnly
+                  className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 cursor-not-allowed"
+                />
+              </div>
+
+              {/* Novo PIN */}
+              <div className="mb-6">
+                <label className="block text-gray-700 text-sm font-medium mb-2">
+                  Novo PIN <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={novoPin}
+                  onChange={(e) => setNovoPin(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="Digite"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
+              {/* Botões */}
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormData({...formData, pin: novoPin})
+                    setShowPinModal(false)
+                    setNovoPin('')
+                  }}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded font-semibold transition"
+                >
+                  Alterar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPinModal(false)
+                    setNovoPin('')
+                  }}
+                  className="flex-1 bg-blue-100 hover:bg-blue-200 text-gray-700 px-4 py-3 rounded font-semibold transition"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

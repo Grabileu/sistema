@@ -57,6 +57,10 @@ import Header from './components/Header'
 import Calendar from './pages/Calendar'
 import LancamentoLicenca from './pages/LancamentoLicenca'
 import LancamentoIndividualOuMassa from './pages/LancamentoIndividualOuMassa'
+import EspelhoDePonto from './pages/EspelhoDePonto'
+import HistoricoDePonto from './pages/HistoricoDePonto'
+import DiaDetalhes from './pages/DiaDetalhes'
+import RegrasDoPonto from './pages/RegrasDoPonto'
 import Navigation from './components/Navigation'
 import PromoCards from './components/PromoCards'
 import StatusCard from './components/StatusCard'
@@ -95,6 +99,8 @@ import CeasaSupplierCreate from './pages/CeasaSupplierCreate';
 import CeasaPurchaseCreate from './pages/CeasaPurchaseCreate';
 import CeasaAnalytics from './pages/CeasaAnalytics';
 import Beneficios from './pages/Beneficios';
+import GerarArquivoAFD from './pages/GerarArquivoAFD';
+import FolhaPagamento from './pages/FolhaPagamento';
 import Feriados from './pages/Feriados.tsx';
 import Login from './pages/Login';
 import Usuarios from './pages/Usuarios';
@@ -942,6 +948,10 @@ function App() {
       setCurrentPage('planilha-horario')
       return
     }
+    if (route === 'Folha de pagamento' || route === 'folha-de-pagamento') {
+      setCurrentPage('folha-de-pagamento')
+      return
+    }
     if (route === 'ceasa-cadastro-fornecedor') {
       setCurrentPage('ceasa-cadastro-fornecedor')
       return
@@ -978,6 +988,26 @@ function App() {
     }
     if (route === 'Permissões de perfil' || route === 'Permissoes de perfil' || route === 'permissoes-perfil') {
       setCurrentPage('permissoes-perfil')
+      return
+    }
+    if (route === 'Regras do ponto' || route === 'regras-do-ponto') {
+      setCurrentPage('regras-do-ponto')
+      return
+    }
+    if (route === 'Espelho de ponto' || route === 'espelho-de-ponto') {
+      setCurrentPage('espelho-de-ponto')
+      return
+    }
+    if (route === 'Histórico de ponto' || route === 'historico-de-ponto') {
+      setCurrentPage('historico-de-ponto')
+      return
+    }
+    if (route === 'dia-detalhes') {
+      setCurrentPage('dia-detalhes')
+      return
+    }
+    if (route === 'Gerar arquivo AFD' || route === 'gerar-arquivo-afd') {
+      setCurrentPage('gerar-arquivo-afd')
       return
     }
     setCurrentPage('dashboard')
@@ -1869,7 +1899,7 @@ function App() {
           />
         )}
         {currentPage === 'planilha-horario' && (
-          <PlanilhaHorario onNavigate={handleNavigate} employees={employees} />
+          <PlanilhaHorario onNavigate={handleNavigate} employees={employees} teams={teams} />
         )}
         {currentPage === 'adicionar-falta' && (
           <AdicionarFalta
@@ -1974,6 +2004,24 @@ function App() {
         )}
         {currentPage === 'administradores' && (
           <Administradores loggedUser={loggedUser as LoggedUser | null} setLoggedUser={setLoggedUser as (user: LoggedUser) => void} />
+        )}
+        {currentPage === 'regras-do-ponto' && (
+          <RegrasDoPonto />
+        )}
+        {currentPage === 'espelho-de-ponto' && (
+          <EspelhoDePonto />
+        )}
+        {currentPage === 'historico-de-ponto' && (
+          <HistoricoDePonto onNavigate={handleNavigate} />
+        )}
+        {currentPage === 'dia-detalhes' && (
+          <DiaDetalhes onNavigate={handleNavigate} />
+        )}
+        {currentPage === 'folha-de-pagamento' && (
+          <FolhaPagamento onNavigate={handleNavigate} />
+        )}
+        {currentPage === 'gerar-arquivo-afd' && (
+          <GerarArquivoAFD onNavigate={handleNavigate} />
         )}
         {currentPage === 'permissoes-perfil' && loggedUser?.perfil === 'admin' && (
           <PermissoesPerfis

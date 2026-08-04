@@ -1,154 +1,136 @@
-﻿import React from 'react'
-import { Search, CalendarDays, ChevronDown } from 'lucide-react'
-
-const teamMembers = [
-  { name: 'Claudia Mar...', role: 'Administradora' },
-  { name: 'Edu Siplaki', role: 'Assistente' },
-  { name: 'Gustavo Fur..', role: 'Assistente' },
-  { name: 'João Neto', role: 'Administrativo' },
-  { name: 'Kelly Olive..', role: 'Auxiliar De...' },
-  { name: 'Larissa Vie..', role: 'Administrativo' },
-  { name: 'Magna Sil..', role: 'Administrativo' },
-]
-
-const dayRecords = [
-  { day: 'Qui', date: '17/07', registros: '-', foto: 'green', ht: '00:00', hi: '00:00', hn: '00:00', he: '00:00', hf: '00:00', situacao: 'Sem Registro', he1: '00:00' },
-  { day: 'Qua', date: '16/07', registros: '-', foto: 'green', ht: '00:00', hi: '00:00', hn: '00:00', he: '00:00', hf: '00:00', situacao: 'Concluído', he1: '00:00' },
-  { day: 'Ter', date: '15/07', registros: '-', foto: 'green', ht: '00:00', hi: '00:00', hn: '00:00', he: '00:00', hf: '00:00', situacao: 'Concluído', he1: '00:00' },
-  { day: 'Seg', date: '14/07', registros: '-', foto: 'green', ht: '00:00', hi: '00:00', hn: '00:00', he: '00:00', hf: '00:00', situacao: 'Concluído', he1: '00:00' },
-  { day: 'Dom', date: '13/07', registros: '-', foto: 'green', ht: '00:00', hi: '00:00', hn: '00:00', he: '00:00', hf: '00:00', situacao: 'Concluído', he1: '00:00' },
-  { day: 'Sáb', date: '12/07', registros: '-', foto: 'green', ht: '00:00', hi: '00:00', hn: '00:00', he: '00:00', hf: '00:00', situacao: 'Concluído', he1: '00:00' },
-  { day: 'Sex', date: '11/07', registros: '-', foto: 'green', ht: '00:00', hi: '00:00', hn: '00:00', he: '00:00', hf: '00:00', situacao: 'Concluído', he1: '00:00' },
-]
+﻿import React, { useState } from 'react'
+import { Search } from 'lucide-react'
 
 const EspelhoDePonto: React.FC = () => {
+  const [activeTab, setActiveTab] = useState('gerados')
+  const [dataGeracao, setDataGeracao] = useState('')
+  const [tipo, setTipo] = useState('Todos')
+  const [funcionario, setFuncionario] = useState('')
+
+  const tabs = [
+    { id: 'gerados', label: 'Ver espelhos gerados' },
+    { id: 'funcionario', label: 'Ver espelhos por funcionário' },
+    { id: 'personalizados', label: 'Espelhos personalizados' },
+  ]
+
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="mb-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="grid w-full gap-4 lg:grid-cols-[1.8fr_1fr_1.3fr]">
-            <label className="relative block">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-300 focus:bg-white"
-                placeholder="Comece digitando o nome"
-                aria-label="Funcionário"
-              />
-            </label>
-
-            <button className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm text-slate-700 shadow-sm transition hover:border-slate-300">
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.16em] text-slate-400">Equipe</div>
-                <div className="mt-1 font-semibold text-slate-900">Nenhuma</div>
-              </div>
-              <ChevronDown className="h-4 w-4 text-slate-400" />
-            </button>
-
-            <button className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm text-slate-700 shadow-sm transition hover:border-slate-300">
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.16em] text-slate-400">Período</div>
-                <div className="mt-1 font-semibold text-slate-900">Mês atual - Julho</div>
-              </div>
-              <CalendarDays className="h-4 w-4 text-slate-400" />
-            </button>
-          </div>
-
-          <button className="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300">
-            Mais filtros
+    <div className="p-8 bg-gray-50 min-h-screen">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
+            Espelho de ponto
+            <span className="text-2xl">⭐</span>
+          </h1>
+          <button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2 rounded-lg transition">
+            Gerar espelho ponto
           </button>
         </div>
-      </div>
 
-      <div className="mb-6 grid gap-4">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-100 text-lg font-bold text-slate-800">A</div>
-              <div>
-                <div className="text-base font-semibold text-slate-900">Administrador Marq Testes</div>
-                <div className="text-sm text-slate-500">Ceo</div>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-                0 ocorrências
-              </div>
-              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
-                0 faltas
-              </div>
-              <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-800">
-                0 abonos
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                <div className="font-semibold text-slate-900">Saldo do período: 00:00</div>
-                <div className="text-slate-500">Saldo acumulado: -48:00</div>
-              </div>
-            </div>
-          </div>
+        {/* Abas */}
+        <div className="flex gap-8 mb-8 border-b border-gray-200">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`pb-4 font-medium transition ${
+                activeTab === tab.id
+                  ? 'text-blue-600 border-b-2 border-blue-600'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex gap-3 overflow-x-auto px-4 py-4">
-            {teamMembers.map((member) => (
-              <div key={member.name} className="min-w-[190px] rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 shadow-sm">
-                <div className="mb-3 flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-200 text-sm font-semibold text-slate-700">{member.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</div>
-                  <div className="text-sm font-medium text-slate-900">{member.name}</div>
-                </div>
-                <div className="text-xs text-slate-500">{member.role}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+        {/* Filtros */}
+        <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
+          <h2 className="text-lg font-semibold text-gray-900 mb-6">Filtrar espelhos pontos gerados</h2>
 
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-6 py-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid grid-cols-4 gap-4">
+            {/* Data de geração */}
             <div>
-              <div className="text-xs uppercase tracking-[0.2em] text-slate-400">Turno</div>
-              <div className="text-xl font-semibold text-slate-900">Livre/Folguista</div>
+              <label className="block text-gray-700 text-sm font-medium mb-2">
+                Data de geração<span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                placeholder="Informe a data de geração"
+                value={dataGeracao}
+                onChange={(e) => setDataGeracao(e.target.value)}
+                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:border-blue-500"
+              />
             </div>
-            <div className="text-sm text-slate-500">Visualização de 7 dias</div>
+
+            {/* Tipo */}
+            <div>
+              <label className="block text-gray-700 text-sm font-medium mb-2">
+                Tipo
+              </label>
+              <select
+                value={tipo}
+                onChange={(e) => setTipo(e.target.value)}
+                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-900 focus:outline-none focus:border-blue-500"
+              >
+                <option>Todos</option>
+              </select>
+            </div>
+
+            {/* Funcionário */}
+            <div>
+              <label className="block text-gray-700 text-sm font-medium mb-2">
+                Funcionário
+              </label>
+              <input
+                type="text"
+                placeholder="Comece digitando o nome"
+                value={funcionario}
+                onChange={(e) => setFuncionario(e.target.value)}
+                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            {/* Botão Filtrar */}
+            <div className="flex items-end">
+              <button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-md transition">
+                Filtrar
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-slate-600">
-              <tr>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">Dias</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">Registros</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">Fotos</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">H.T</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">H.I</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">H.N</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">H.E</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">H.F</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">Situação</th>
-                <th className="whitespace-nowrap px-4 py-4 text-left font-semibold">H.E 1 (0%)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 bg-white">
-              {dayRecords.map((record) => (
-                <tr key={record.day + record.date} className="group">
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-900 font-medium">{record.day} - {record.date}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.registros}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">
-                    <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.ht}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.hi}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.hn}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.he}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.hf}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.situacao}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{record.he1}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* Estado Vazio */}
+        <div className="bg-white rounded-lg shadow-sm p-12">
+          <div className="flex flex-col items-center justify-center py-12">
+            {/* Ícone de busca com lupa */}
+            <div className="w-32 h-32 mb-6">
+              <svg viewBox="0 0 200 200" className="w-full h-full text-blue-200" fill="none" stroke="currentColor" strokeWidth="2">
+                {/* Smartphone */}
+                <rect x="50" y="20" width="100" height="140" rx="8" className="text-blue-100" fill="currentColor" strokeWidth="1.5" stroke="currentColor" />
+                <rect x="60" y="35" width="80" height="100" rx="4" className="text-blue-50" fill="currentColor" />
+                <circle cx="100" cy="160" r="3" fill="currentColor" />
+                
+                {/* Linhas de conteúdo */}
+                <line x1="65" y1="45" x2="135" y2="45" strokeWidth="1.5" />
+                <line x1="65" y1="55" x2="135" y2="55" strokeWidth="1.5" />
+                <line x1="65" y1="65" x2="135" y2="65" strokeWidth="1.5" />
+                <line x1="65" y1="75" x2="135" y2="75" strokeWidth="1.5" />
+                <line x1="65" y1="85" x2="120" y2="85" strokeWidth="1.5" />
+                
+                {/* Lupa */}
+                <circle cx="130" cy="110" r="25" className="text-blue-300" fill="none" strokeWidth="2.5" />
+                <line x1="148" y1="128" x2="168" y2="148" strokeWidth="2.5" strokeLinecap="round" />
+                <line x1="110" y1="140" x2="150" y2="100" stroke="currentColor" strokeWidth="1" opacity="0.5" strokeDasharray="2,2" />
+              </svg>
+            </div>
+
+            <h3 className="text-2xl font-bold text-gray-900 mb-2">Nenhum espelho de ponto gerado</h3>
+            
+            <button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-8 py-3 rounded-lg transition mt-6">
+              Gerar novo espelho de ponto
+            </button>
+          </div>
         </div>
       </div>
     </div>

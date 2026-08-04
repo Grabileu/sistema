@@ -61,7 +61,7 @@ const GenericEditModal: React.FC<GenericEditModalProps> = ({
       role="presentation"
     >
       <div 
-        className="bg-white rounded-xl shadow-lg max-w-3xl w-full p-4 md:p-8 relative max-h-screen overflow-y-auto"
+        className="bg-white rounded-xl shadow-lg max-w-2xl w-full p-4 md:p-6 relative max-h-screen overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

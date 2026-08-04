@@ -34,6 +34,7 @@ interface PerfilFuncionarioProps {
 }
 
 type PerfilTab = 'principal' | 'profissional' | 'endereco' | 'dependentes' | 'ferias';
+type TopTab = 'principal' | 'permissoes' | 'historico' | 'espelho' | 'ferias';
 
 interface Dependente {
   nome: string;
@@ -241,6 +242,23 @@ export default function PerfilFuncionario({ funcionario, onUpdateEmployee, onDis
   };
 
   const [abaAtiva, setAbaAtiva] = useState<PerfilTab>('principal');
+  const [topTab, setTopTab] = useState<TopTab>('principal');
+
+  // Estado para Permissão de ponto
+  const [modosMarcacao, setModosMarcacao] = useState({
+    aplicativo: true,
+    webBrowser: true,
+    qrCode: true,
+    reconhecimentoFacial: true,
+  });
+
+  const [regrasMarcacao, setRegrasMarcacao] = useState({
+    deveMarcaPonto: true,
+    podeVerSaldoHoras: true,
+    podeMarcaSemGps: false,
+    podeMarcaOffline: false,
+  });
+
   // ...existing code...
 
   // Estado centralizado para modal de dados pessoais
@@ -524,14 +542,505 @@ export default function PerfilFuncionario({ funcionario, onUpdateEmployee, onDis
         <div className="max-w-7xl mx-auto">
           <div className="bg-white rounded-xl shadow-lg px-0 pt-0 pb-0 mb-4">
             <div className="flex flex-row justify-between border-b border-gray-200">
-              <button className="flex-1 px-0 py-3 text-base font-bold text-indigo-700 border-b-2 border-indigo-700 bg-white transition-all text-center" style={{marginBottom: -1}}>Principal</button>
-              <button className="flex-1 px-0 py-3 text-base font-medium text-gray-700 border-b-2 border-transparent bg-white hover:text-indigo-700 transition-all text-center" style={{marginBottom: -1}}>Permissões de ponto</button>
-              <button className="flex-1 px-0 py-3 text-base font-medium text-gray-700 border-b-2 border-transparent bg-white hover:text-indigo-700 transition-all text-center" style={{marginBottom: -1}}>Histórico de ponto</button>
-              <button className="flex-1 px-0 py-3 text-base font-medium text-gray-700 border-b-2 border-transparent bg-white hover:text-indigo-700 transition-all text-center" style={{marginBottom: -1}}>Espelho de ponto</button>
-              <button className="flex-1 px-0 py-3 text-base font-medium text-gray-700 border-b-2 border-transparent bg-white hover:text-indigo-700 transition-all text-center" style={{marginBottom: -1}}>Férias/Afastamentos</button>
+              <button 
+                onClick={() => setTopTab('principal')}
+                className={`flex-1 px-0 py-3 text-base font-medium border-b-2 bg-white hover:text-indigo-700 transition-all text-center ${topTab === 'principal' ? 'font-bold text-indigo-700 border-indigo-700' : 'text-gray-700 border-transparent'}`} 
+                style={{marginBottom: -1}}
+              >
+                Principal
+              </button>
+              <button 
+                onClick={() => setTopTab('permissoes')}
+                className={`flex-1 px-0 py-3 text-base font-medium border-b-2 bg-white hover:text-indigo-700 transition-all text-center ${topTab === 'permissoes' ? 'font-bold text-indigo-700 border-indigo-700' : 'text-gray-700 border-transparent'}`} 
+                style={{marginBottom: -1}}
+              >
+                Permissão de ponto
+              </button>
+              <button 
+                onClick={() => setTopTab('historico')}
+                className={`flex-1 px-0 py-3 text-base font-medium border-b-2 bg-white hover:text-indigo-700 transition-all text-center ${topTab === 'historico' ? 'font-bold text-indigo-700 border-indigo-700' : 'text-gray-700 border-transparent'}`} 
+                style={{marginBottom: -1}}
+              >
+                Histórico de ponto
+              </button>
+              <button 
+                onClick={() => setTopTab('espelho')}
+                className={`flex-1 px-0 py-3 text-base font-medium border-b-2 bg-white hover:text-indigo-700 transition-all text-center ${topTab === 'espelho' ? 'font-bold text-indigo-700 border-indigo-700' : 'text-gray-700 border-transparent'}`} 
+                style={{marginBottom: -1}}
+              >
+                Espelho de ponto
+              </button>
+              <button 
+                onClick={() => setTopTab('ferias')}
+                className={`flex-1 px-0 py-3 text-base font-medium border-b-2 bg-white hover:text-indigo-700 transition-all text-center ${topTab === 'ferias' ? 'font-bold text-indigo-700 border-indigo-700' : 'text-gray-700 border-transparent'}`} 
+                style={{marginBottom: -1}}
+              >
+                Férias/Afastamentos
+              </button>
             </div>
           </div>
         </div>
+
+        {/* Tela de Permissão de ponto */}
+        {topTab === 'permissoes' && (
+          <div className="max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+              {/* Coluna esquerda: Modos de marcação */}
+              <div className="bg-white rounded-lg shadow-lg p-4 md:col-span-1">
+                <h2 className="text-lg font-semibold text-gray-900 mb-1">Modos de marcação</h2>
+                <p className="text-xs text-gray-500 mb-4">Selecione os modos que deseja autorizar a marcação</p>
+                
+                <div className="space-y-2 mb-4">
+                  <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition">
+                    <input 
+                      type="checkbox" 
+                      checked={modosMarcacao.aplicativo}
+                      onChange={(e) => setModosMarcacao({...modosMarcacao, aplicativo: e.target.checked})}
+                      className="w-4 h-4"
+                    />
+                    <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M5 2a2 2 0 012-2h6a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V2zm2 2h6v12H7V4z"/>
+                    </svg>
+                    <span className="text-xs font-medium text-gray-900">Aplicativo</span>
+                  </label>
+
+                  <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition">
+                    <input 
+                      type="checkbox" 
+                      checked={modosMarcacao.webBrowser}
+                      onChange={(e) => setModosMarcacao({...modosMarcacao, webBrowser: e.target.checked})}
+                      className="w-4 h-4"
+                    />
+                    <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm0 6a1 1 0 011-1h12a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/>
+                    </svg>
+                    <span className="text-xs font-medium text-gray-900">Web/Browser</span>
+                  </label>
+
+                  <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition">
+                    <input 
+                      type="checkbox" 
+                      checked={modosMarcacao.qrCode}
+                      onChange={(e) => setModosMarcacao({...modosMarcacao, qrCode: e.target.checked})}
+                      className="w-4 h-4"
+                    />
+                    <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M3 4a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm7-1a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1V3zM3 13a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1v-3z"/>
+                    </svg>
+                    <span className="text-xs font-medium text-gray-900">QR Code</span>
+                  </label>
+
+                  <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition">
+                    <input 
+                      type="checkbox" 
+                      checked={modosMarcacao.reconhecimentoFacial}
+                      onChange={(e) => setModosMarcacao({...modosMarcacao, reconhecimentoFacial: e.target.checked})}
+                      className="w-4 h-4"
+                    />
+                    <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/>
+                    </svg>
+                    <span className="text-xs font-medium text-gray-900">Reconhecimento Facial (APP)</span>
+                  </label>
+                </div>
+
+                <button className="w-full bg-gray-100 text-gray-700 font-medium py-1.5 text-sm rounded hover:bg-gray-200 transition">
+                  Salvar
+                </button>
+              </div>
+
+              {/* Coluna direita: Regras de marcação */}
+              <div className="bg-white rounded-lg shadow-lg p-6 md:col-span-2">
+                <h2 className="text-xl font-semibold text-gray-900 mb-1">Regras de marcação</h2>
+                <p className="text-sm text-gray-600 mb-6">
+                  Precisa alterar as permissões de ponto para vários funcionários? Acesse a página de <a href="#" className="text-blue-600 hover:underline font-semibold">Permissões de ponto</a>
+                </p>
+
+                <div>
+                  {/* Pergunta 1 */}
+                  <div className="mb-6">
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div className="flex-1">
+                        <h3 className="text-sm font-semibold text-gray-900">O funcionário deve marcar o ponto?</h3>
+                        <p className="text-xs text-gray-600 mt-1">Se deseja que o funcionário entre nas métricas de horas extras ou faltantes, marque "sim".</p>
+                      </div>
+                      <div className="flex gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, deveMarcaPonto: true})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${regrasMarcacao.deveMarcaPonto ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Sim
+                        </button>
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, deveMarcaPonto: false})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${!regrasMarcacao.deveMarcaPonto ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Não
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <hr className="my-4 border-gray-200" />
+
+                  {/* Pergunta 2 */}
+                  <div className="mb-6">
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div className="flex-1">
+                        <h3 className="text-sm font-semibold text-gray-900">O funcionário pode ver o saldo de horas?</h3>
+                        <p className="text-xs text-gray-600 mt-1">Ao marcar essa opção, o funcionário poderá ver o saldo de horas no aplicativo ou no MarQWeb.</p>
+                      </div>
+                      <div className="flex gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, podeVerSaldoHoras: true})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${regrasMarcacao.podeVerSaldoHoras ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Sim
+                        </button>
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, podeVerSaldoHoras: false})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${!regrasMarcacao.podeVerSaldoHoras ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Não
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <hr className="my-4 border-gray-200" />
+
+                  {/* Pergunta 3 */}
+                  <div className="mb-6">
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div className="flex-1">
+                        <h3 className="text-sm font-semibold text-gray-900">O funcionário pode marcar o ponto sem sinal de GPS?</h3>
+                        <p className="text-xs text-gray-600 mt-1">Apesar de não registrar a localização do ponto, essa opção é útil para os casos em que o sinal do GPS está fraco.</p>
+                      </div>
+                      <div className="flex gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, podeMarcaSemGps: true})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${regrasMarcacao.podeMarcaSemGps ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Sim
+                        </button>
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, podeMarcaSemGps: false})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${!regrasMarcacao.podeMarcaSemGps ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Não
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <hr className="my-4 border-gray-200" />
+
+                  {/* Pergunta 4 */}
+                  <div>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <h3 className="text-sm font-semibold text-gray-900">O funcionário pode marcar ponto offline?</h3>
+                        <p className="text-xs text-gray-600 mt-1">Caso esteja sem internet, marque essa opção. No caso do ponto offline, é importante lembrar que o sistema considera o horário pré-determinado no aparelho.</p>
+                      </div>
+                      <div className="flex gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, podeMarcaOffline: true})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${regrasMarcacao.podeMarcaOffline ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Sim
+                        </button>
+                        <button
+                          onClick={() => setRegrasMarcacao({...regrasMarcacao, podeMarcaOffline: false})}
+                          className={`px-4 py-1.5 rounded text-xs font-medium transition ${!regrasMarcacao.podeMarcaOffline ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+                        >
+                          Não
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <button className="w-full bg-gray-100 text-gray-700 font-medium py-1.5 text-sm rounded hover:bg-gray-200 transition mt-4">
+                  Salvar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tela de Histórico de ponto */}
+        {topTab === 'historico' && (
+          <div className="max-w-7xl mx-auto">
+            {/* Cards de estatísticas */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+              {/* Card Ocorrências */}
+              <div className="bg-white rounded-lg shadow-lg p-6">
+                <h3 className="text-sm font-semibold text-gray-600 mb-1">Ocorrências</h3>
+                <p className="text-xs text-gray-500 mb-4">dos últimos 30 dias</p>
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="flex-shrink-0 w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-yellow-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-gray-900">0</p>
+                    <p className="text-xs text-gray-600">ocorrências</p>
+                  </div>
+                </div>
+                <button className="w-full bg-blue-100 text-blue-700 py-2 rounded text-sm font-medium hover:bg-blue-200 transition">
+                  Visualizar relatório
+                </button>
+              </div>
+
+              {/* Card Faltas */}
+              <div className="bg-white rounded-lg shadow-lg p-6">
+                <h3 className="text-sm font-semibold text-gray-600 mb-1">Faltas</h3>
+                <p className="text-xs text-gray-500 mb-4">dos últimos 30 dias</p>
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="flex-shrink-0 w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-red-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-gray-900">0</p>
+                    <p className="text-xs text-gray-600">faltas</p>
+                  </div>
+                </div>
+                <button className="w-full bg-blue-100 text-blue-700 py-2 rounded text-sm font-medium hover:bg-blue-200 transition">
+                  Visualizar relatório
+                </button>
+              </div>
+
+              {/* Card Saldo de horas */}
+              <div className="bg-white rounded-lg shadow-lg p-6">
+                <h3 className="text-sm font-semibold text-gray-600 mb-1">Saldo de horas acumulado</h3>
+                <p className="text-xs text-gray-500 mb-4">desde a admissão/início</p>
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="flex-shrink-0 w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v3.586L7.707 9.293a1 1 0 00-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 10.586V7z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-gray-900">00:00</p>
+                    <p className="text-xs text-gray-600">horas</p>
+                  </div>
+                </div>
+                <button className="w-full bg-blue-100 text-blue-700 py-2 rounded text-sm font-medium hover:bg-blue-200 transition">
+                  Visualizar relatório
+                </button>
+              </div>
+
+              {/* Card Abono */}
+              <div className="bg-white rounded-lg shadow-lg p-6">
+                <h3 className="text-sm font-semibold text-gray-600 mb-1">Abono</h3>
+                <p className="text-xs text-gray-500 mb-4">dos últimos 30 dias</p>
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="flex-shrink-0 w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-gray-900">1</p>
+                    <p className="text-xs text-gray-600">abonos</p>
+                  </div>
+                </div>
+                <button className="w-full bg-blue-100 text-blue-700 py-2 rounded text-sm font-medium hover:bg-blue-200 transition">
+                  Visualizar relatório
+                </button>
+              </div>
+            </div>
+
+            {/* Seção Histórico */}
+            <div className="bg-white rounded-lg shadow-lg p-6">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2">
+                  <svg className="w-5 h-5 text-gray-900" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M10 18a8 8 0 100-16 8 8 0 000 16zm0-2a6 6 0 100-12 6 6 0 000 12zm0-5a1 1 0 01-1-1V8a1 1 0 012 0v2a1 1 0 01-1 1z"/>
+                  </svg>
+                  <h2 className="text-lg font-semibold text-gray-900">Histórico</h2>
+                </div>
+                <button className="bg-blue-600 text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-blue-700 transition">
+                  Planilha horário
+                </button>
+              </div>
+
+              {/* Checkbox */}
+              <div className="mb-6">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm text-gray-700">Exibir pontos com Data e Hora</span>
+                </label>
+              </div>
+
+              {/* Filtros */}
+              <div className="flex flex-wrap gap-4 mb-6 items-end">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-2">Mostrar período de <span className="text-red-600">*</span></label>
+                  <input 
+                    type="date" 
+                    defaultValue="2026-07-07"
+                    className="bg-gray-100 border border-gray-300 rounded px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-2">Até <span className="text-red-600">*</span></label>
+                  <input 
+                    type="date" 
+                    defaultValue="2026-07-22"
+                    className="bg-gray-100 border border-gray-300 rounded px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-2">Status</label>
+                  <select className="bg-gray-100 border border-gray-300 rounded px-3 py-2 text-sm">
+                    <option>Todos</option>
+                    <option>Marcado</option>
+                    <option>Não marcado</option>
+                  </select>
+                </div>
+
+                <button className="bg-blue-600 text-white px-6 py-2 rounded text-sm font-medium hover:bg-blue-700 transition">
+                  Pesquisar
+                </button>
+              </div>
+
+              {/* Lista de Registros por Data */}
+              <div className="space-y-4">
+                {/* Registro 1 - Sem Registro */}
+                <div className="border border-gray-200 bg-white p-5 rounded-lg shadow-md hover:shadow-lg transition">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 flex-1">
+                      <span className="bg-gray-200 text-gray-700 px-3 py-1 rounded text-xs font-medium whitespace-nowrap">Sem Registro</span>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Data</p>
+                        <p className="text-sm text-gray-900 font-semibold">22/07/2026 - Qua</p>
+                      </div>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Horas necessárias</p>
+                        <p className="text-sm text-gray-900 font-semibold">08:00</p>
+                      </div>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Horas trabalhadas</p>
+                        <p className="text-sm text-gray-900 font-semibold">00:00</p>
+                      </div>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Intervalo</p>
+                        <p className="text-sm text-gray-900 font-semibold">-</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-xs text-gray-500 font-medium">Ajuste/solicitação</p>
+                        <p className="text-sm text-gray-900 font-semibold">-</p>
+                      </div>
+                    </div>
+                    <button className="text-gray-400 hover:text-gray-600 transition flex-shrink-0">
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 8c1.1 0 2-0.9 2-2s-0.9-2-2-2-2 0.9-2 2 0.9 2 2 2zm0 2c-1.1 0-2 0.9-2 2s0.9 2 2 2 2-0.9 2-2-0.9-2-2-2zm0 6c-1.1 0-2 0.9-2 2s0.9 2 2 2 2-0.9 2-2-0.9-2-2-2z"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="text-center mt-3 pt-3 border-t border-gray-200">
+                    <p className="text-sm text-gray-500">Nenhum ponto registrado</p>
+                  </div>
+                </div>
+
+                {/* Registro 2 - Concluído */}
+                <div className="border border-gray-200 bg-white p-5 rounded-lg shadow-md hover:shadow-lg transition">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 flex-1">
+                      <span className="bg-green-100 text-green-700 px-3 py-1 rounded text-xs font-medium whitespace-nowrap">Concluído</span>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Data</p>
+                        <p className="text-sm text-gray-900 font-semibold">21/07/2026 - Ter</p>
+                      </div>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Horas necessárias</p>
+                        <p className="text-sm text-gray-900 font-semibold">00:00</p>
+                      </div>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Horas trabalhadas</p>
+                        <p className="text-sm text-gray-900 font-semibold">00:00</p>
+                      </div>
+                      <div className="text-center border-r border-gray-200 pr-4">
+                        <p className="text-xs text-gray-500 font-medium">Intervalo</p>
+                        <p className="text-sm text-gray-900 font-semibold">-</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-xs text-gray-500 font-medium">Ajuste/solicitação</p>
+                        <p className="text-sm text-green-600 font-semibold">Folga</p>
+                      </div>
+                    </div>
+                    <button className="text-gray-400 hover:text-gray-600 transition flex-shrink-0">
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 8c1.1 0 2-0.9 2-2s-0.9-2-2-2-2 0.9-2 2 0.9 2 2 2zm0 2c-1.1 0-2 0.9-2 2s0.9 2 2 2 2-0.9 2-2-0.9-2-2-2zm0 6c-1.1 0-2 0.9-2 2s0.9 2 2 2 2-0.9 2-2-0.9-2-2-2z"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="mt-4 pt-4 border-t border-gray-200">
+                    <div className="flex items-center justify-center gap-1">
+                      {/* Horário 1 */}
+                      <div className="flex flex-col items-center">
+                        <p className="text-sm text-gray-700 font-semibold mb-1">08:10:00</p>
+                        <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                      </div>
+
+                      {/* Linha 1 */}
+                      <div className="w-16 h-0.5 bg-gray-300"></div>
+
+                      {/* Horário 2 */}
+                      <div className="flex flex-col items-center">
+                        <p className="text-sm text-gray-700 font-semibold mb-1">12:01:00</p>
+                        <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                      </div>
+
+                      {/* Linha 2 */}
+                      <div className="w-16 h-0.5 bg-gray-300"></div>
+
+                      {/* Horário 3 */}
+                      <div className="flex flex-col items-center">
+                        <p className="text-sm text-gray-700 font-semibold mb-1">12:50:00</p>
+                        <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                      </div>
+
+                      {/* Linha 3 */}
+                      <div className="w-16 h-0.5 bg-gray-300"></div>
+
+                      {/* Horário 4 */}
+                      <div className="flex flex-col items-center">
+                        <p className="text-sm text-gray-700 font-semibold mb-1">16:43:00</p>
+                        <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Conteúdo principal - mostrar apenas quando topTab !== 'permissoes' e !== 'historico' */}
+        {topTab !== 'permissoes' && topTab !== 'historico' && (
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-0">
         {/* Coluna esquerda: Dados detalhados */}
         <div className="bg-white rounded-xl shadow-lg p-5 flex flex-col items-center border border-gray-100 min-w-[320px] max-w-[400px] w-full mx-auto md:mx-0">
@@ -1266,6 +1775,7 @@ export default function PerfilFuncionario({ funcionario, onUpdateEmployee, onDis
           </div>
         </div>
       </div>
+        )}
       </div>
     </>
   );

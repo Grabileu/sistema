@@ -10,6 +10,7 @@ interface BeneficiosProps {
   onAddBeneficio: (b: Beneficio) => void
   onUpdateBeneficio: (b: Beneficio) => void
   onDeleteBeneficio: (id: string) => void
+  onToggleBeneficio?: (id: string) => void
 }
 
 interface BeneficioFormState {
@@ -152,7 +153,6 @@ const Beneficios: React.FC<BeneficiosProps> = ({
   onAddBeneficio,
   onUpdateBeneficio,
   onDeleteBeneficio,
-  onToggleBeneficio,
 }) => {
   const [searchQuery, setSearchQuery] = useState('')
   const [modalOpen, setModalOpen] = useState(false)

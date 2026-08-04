@@ -70,8 +70,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, canAcces
     'Planilha horário': 'planilha-horario',
     'Espelho de ponto': 'espelho-de-ponto',
     'Histórico de ponto': 'historico-de-ponto',
+    'Auditoria de ponto': 'auditoria-de-ponto',
     'Folha de pagamento': 'folha-de-pagamento',
     'Regras do ponto': 'regras-do-ponto',
+    'Gerar arquivo AFD': 'gerar-arquivo-afd',
+    'Escalas': 'escalas',
     'Relatório geral': 'relatorio-geral',
     'Dados da empresa': 'Dados da empresa',
     Lojas: 'unidades-negocio',
@@ -81,7 +84,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, canAcces
     Usuários: 'usuarios',
     Administradores: 'administradores',
     'Permissões de perfil': 'permissoes-perfil',
-    Configurações: 'configuracoes',
   }
 
   const navigationRouteMap: { [key: string]: string } = {
@@ -100,6 +102,12 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, canAcces
     'Quebra de caixa': 'quebra-de-caixa',
     Ceasa: 'ceasa',
     'Planilha horário': 'planilha-horario',
+    'Espelho de ponto': 'espelho-de-ponto',
+    'Histórico de ponto': 'historico-de-ponto',
+    'Folha de pagamento': 'folha-de-pagamento',
+    'Regras do ponto': 'regras-do-ponto',
+    'Gerar arquivo AFD': 'gerar-arquivo-afd',
+    'Escalas': 'escalas',
     'Dados da empresa': 'Dados da empresa',
     Lojas: 'unidades-negocio',
     Cargos: 'cargos',
@@ -138,6 +146,8 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, canAcces
         'Histórico de ponto',
         'Folha de pagamento',
         'Regras do ponto',
+        'Gerar arquivo AFD',
+        'Escalas',
       ]
     },
     { 
@@ -173,23 +183,13 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onNavigate, canAcces
     //     'Personalização',
     //   ]
     // },
-    { icon: BarChart4, label: 'Relatórios', hasSubmenu: true,
-      submenuItems: [
-        'Relatório geral',
-        'Faltas',
-        'Férias e Afastamentos',
-        'Quebra de caixa',
-        'Ceasa',
-      ]
-    },
+    { icon: BarChart4, label: 'Relatórios' },
     { icon: Briefcase, label: 'Administrativo', hasSubmenu: true,
       submenuItems: [
         'Administradores',
-        'Usuários',
         'Permissões de perfil',
         'Dados da empresa',
         'Lojas',
-        'Configurações',
       ]
     },
     // { icon: UserCog, label: 'Acesso gestor', hasSubmenu: true,
