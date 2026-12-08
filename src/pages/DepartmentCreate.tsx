@@ -159,7 +159,7 @@ const DepartmentCreate: React.FC<DepartmentCreateProps> = ({
               onClick={handleSave}
               className="bg-indigo-600 text-white px-8 py-2.5 rounded font-medium hover:bg-indigo-700"
             >
-              Cadastrar
+              {editingDepartment ? 'Salvar' : 'Cadastrar'}
             </button>
           </div>
         </div>

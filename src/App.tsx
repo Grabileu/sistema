@@ -132,7 +132,6 @@ export interface Employee {
   turno: string;
   ultimoAcesso: string;
   ultimoRegistro: string;
-  criarDiasApartirDe?: string;
   loja: string;
   corRaca?: string;
   estadoCivil?: string;
@@ -706,8 +705,6 @@ function App() {
 
   useEffect(() => {
     const resetScrollToTop = () => {
-      const appScrollArea = document.querySelector<HTMLElement>('.app-scroll-area')
-      appScrollArea?.scrollTo({ top: 0, behavior: 'auto' })
       window.scrollTo({ top: 0, behavior: 'auto' })
       document.documentElement.scrollTop = 0
       document.body.scrollTop = 0
@@ -1085,6 +1082,8 @@ function App() {
   }
 
   const handleEditEmployee = (id: string) => {
+    localStorage.setItem('editingEmployeeId', id)
+    localStorage.removeItem('perfilFuncionarioId')
     setEditingEmployeeId(id)
     setCurrentPage('cadastro-funcionario')
   }
@@ -1594,7 +1593,7 @@ function App() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-gray-50" onKeyDownCapture={handleGlobalEnterNavigation}>
+    <div className="min-h-screen bg-gray-50" onKeyDownCapture={handleGlobalEnterNavigation}>
       <SystemMotionFeedback showRoutePulse={showRoutePulse} connectionState={connectionState} />
       {deleteBlockedModal && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/45 backdrop-blur-sm px-4">
@@ -1679,7 +1678,7 @@ function App() {
         canAccessRoute={canAccessRouteForCurrentUser}
       />
       
-      <div className="app-scroll-area h-screen overflow-y-auto">
+      <div>
         <Header 
           onMenuClick={() => setMenuOpen(!menuOpen)} 
           loggedUser={loggedUser} 

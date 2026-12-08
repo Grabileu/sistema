@@ -41,7 +41,7 @@ const Teams: React.FC<TeamsProps> = ({ onNavigate, teams, employees, onViewTeam,
 
   const resolveActionMenuDirection = (button: HTMLButtonElement) => {
     const rect = button.getBoundingClientRect()
-    const estimatedMenuHeight = 160
+    const estimatedMenuHeight = 112
     const margin = 12
     const spaceBelow = window.innerHeight - rect.bottom - margin
     const spaceAbove = rect.top - margin
@@ -177,24 +177,24 @@ const Teams: React.FC<TeamsProps> = ({ onNavigate, teams, employees, onViewTeam,
                               <MoreVertical size={16} className="text-slate-500" />
                             </button>
                             {openMenuId === team.id && (
-                              <div className={`absolute right-0 z-[9999] w-48 max-h-[min(16rem,calc(100vh-2rem))] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-xl ${isActionMenuUpward ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
+                              <div className={`absolute right-0 z-[9999] w-44 max-h-[min(16rem,calc(100vh-2rem))] overflow-y-auto overscroll-contain rounded-md border border-slate-200 bg-white py-1 shadow-xl ${isActionMenuUpward ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
                                 <button
                                   onClick={() => handleView(team.id)}
-                                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-100"
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100"
                                 >
                                   <Eye size={16} />
                                   Visualizar
                                 </button>
                                 <button
                                   onClick={() => handleEdit(team.id)}
-                                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-100"
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100"
                                 >
                                   <Edit2 size={16} />
                                   Editar
                                 </button>
                                 <button
                                   onClick={() => handleDelete(team.id, team.nome)}
-                                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 transition hover:bg-red-50"
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 transition hover:bg-red-50"
                                 >
                                   <Trash2 size={16} />
                                   Excluir

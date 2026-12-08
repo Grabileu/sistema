@@ -11,6 +11,113 @@ interface PlanilhaHorarioProps {
   teams?: Team[]
 }
 
+type PlanilhaPeriod = {
+  id: string
+  entradaData: string
+  entradaHora: string
+  saidaData: string
+  saidaHora: string
+}
+
+type PlanilhaRecordType = 'ajustes' | 'abono' | 'folga'
+
+type ShiftWeekDay = {
+  mark: boolean
+}
+
+interface SavedPlanilhaRecord {
+  employeeId: string
+  date: string
+  row: Record<string, string>
+  type: PlanilhaRecordType
+  reason: string
+  otherReason: string
+  periods: PlanilhaPeriod[]
+}
+
+const parseTimeMinutes = (value: string) => {
+  const match = value.match(/^(\d{2}):(\d{2})$/)
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
+
+const isValidPartialTime = (value: string) => {
+  const digits = value.replace(/\D/g, '')
+  if (digits.length > 4) return false
+  if (digits.length >= 2 && Number(digits.slice(0, 2)) > 23) return false
+  if (digits.length >= 3 && Number(digits[2]) > 5) return false
+  return true
+}
+
+const parseDateTimeMinutes = (dateValue: string, timeValue: string) => {
+  const dateMatch = dateValue.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  const timeMinutes = parseTimeMinutes(timeValue)
+  if (!dateMatch || timeMinutes === null) return null
+
+  const day = Number(dateMatch[1])
+  const month = Number(dateMatch[2])
+  const year = Number(dateMatch[3])
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+
+  return Math.floor(date.getTime() / 60_000) + timeMinutes
+}
+
+const calculateWorkedMinutes = (periods: PlanilhaPeriod[]) =>
+  periods.reduce((total, period) => {
+    const start = parseDateTimeMinutes(period.entradaData, period.entradaHora)
+    const end = parseDateTimeMinutes(period.saidaData, period.saidaHora)
+    return start !== null && end !== null && end > start ? total + end - start : total
+  }, 0)
+
+const formatWorkedTime = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+const parseDurationMinutes = (value: string | undefined) => {
+  if (!value) return null
+  const match = value.match(/^(\d+):([0-5]\d)$/)
+  if (!match) return null
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+const formatBalance = (minutes: number) =>
+  `${minutes < 0 ? '-' : '+'} ${formatWorkedTime(Math.abs(minutes))}`
+
+const parseBalanceMinutes = (value: string) => {
+  const match = value.match(/^([+-])\s*(\d+):([0-5]\d)$/)
+  if (!match) return null
+  const minutes = Number(match[2]) * 60 + Number(match[3])
+  return match[1] === '-' ? -minutes : minutes
+}
+
+const balanceColorClass = (minutes: number | null) =>
+  minutes === null || minutes === 0 ? 'text-slate-500' : minutes < 0 ? 'text-red-600' : 'text-green-600'
+
+const calculateRowHours = (row: Record<string, string>, workedMinutes: number) => {
+  const requiredMinutes = parseDurationMinutes(row.hn)
+  if (requiredMinutes === null) {
+    return {
+      ...row,
+      ht: formatWorkedTime(workedMinutes),
+      he: row.he ?? '00:00',
+      hf: row.hf ?? '00:00',
+      saldo: row.saldo ?? formatBalance(0),
+    }
+  }
+
+  const balanceMinutes = workedMinutes - requiredMinutes
+  return {
+    ...row,
+    ht: formatWorkedTime(workedMinutes),
+    he: formatWorkedTime(Math.max(balanceMinutes, 0)),
+    hf: formatWorkedTime(Math.max(-balanceMinutes, 0)),
+    saldo: formatBalance(balanceMinutes),
+  }
+}
+
 const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees, teams = [] }) => {
   const headerLabels = [
     'Dias',
@@ -19,11 +126,61 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
     'H.T.',
     'H.N.',
     'H.E.',
+    'HE 50%',
+    'HE 100%',
     'H.F.',
     'Saldo',
     'Incidentes',
     'Motivo',
   ]
+  const headerDescriptions: Record<string, string> = {
+    'H.T.': 'Horas Trabalhadas',
+    'H.N.': 'Horas Necessárias',
+    'H.E.': 'Horas Extras',
+    'H.F.': 'Horas Faltantes',
+  }
+  const columnWidthRanges: Array<{ min: number; max: number }> = [
+    { min: 88, max: 112 },
+    { min: 220, max: 420 },
+    { min: 220, max: 260 },
+    { min: 58, max: 72 },
+    { min: 58, max: 72 },
+    { min: 58, max: 72 },
+    { min: 72, max: 86 },
+    { min: 78, max: 92 },
+    { min: 58, max: 72 },
+    { min: 68, max: 84 },
+    { min: 85, max: 112 },
+    { min: 80, max: 500 },
+  ]
+  const clampColumnWidth = (index: number, width: number) => {
+    const range = columnWidthRanges[index] ?? { min: 60, max: 150 }
+    return Math.min(range.max, Math.max(range.min, Math.round(width)))
+  }
+  const measureColumnWidth = (table: HTMLTableElement, index: number) => {
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Canvas text measurement is unavailable.')
+
+    let maxTextWidth = 0
+    for (let rowIndex = 0; rowIndex < table.rows.length; rowIndex++) {
+      const cell = table.rows[rowIndex].cells[index]
+      if (!cell) continue
+      const textElement = index === 1
+        ? cell.querySelector<HTMLElement>('span[title]') ?? cell
+        : cell
+      const style = window.getComputedStyle(textElement)
+      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const text = textElement.getAttribute('title') ?? textElement.textContent ?? ''
+      maxTextWidth = Math.max(maxTextWidth, context.measureText(text).width)
+    }
+    const contentSpacing = index === 1 ? 24 : index === 2 ? 40 : 16
+    const measuredWidth = Math.ceil(maxTextWidth) + contentSpacing
+    if (index === 1 || index === 2) {
+      return Math.max(columnWidthRanges[index].min, measuredWidth)
+    }
+    return clampColumnWidth(index, measuredWidth)
+  }
 
   const weekdays = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
   const pad2 = (value: number) => String(value).padStart(2, '0')
@@ -37,19 +194,43 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
     if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) return null
     return parsed
   }
+  const isDateAfterToday = (date: Date) => {
+    const today = new Date()
+    const selectedDay = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    return selectedDay > todayDate
+  }
+  const getPeriodValidationError = (period: PlanilhaPeriod) => {
+    const entradaDate = parseDateFromString(period.entradaData)
+    const saidaDate = parseDateFromString(period.saidaData)
+    if (!entradaDate || !saidaDate) return 'Informe datas válidas.'
+    if (isDateAfterToday(entradaDate) || isDateAfterToday(saidaDate)) return 'Não é permitido registrar datas posteriores a hoje.'
+    if (parseTimeMinutes(period.entradaHora) === null || parseTimeMinutes(period.saidaHora) === null) {
+      return 'Informe horários entre 00:00 e 23:59.'
+    }
+
+    const entrada = parseDateTimeMinutes(period.entradaData, period.entradaHora)
+    const saida = parseDateTimeMinutes(period.saidaData, period.saidaHora)
+    if (entrada === null || saida === null) return 'Informe datas e horários válidos.'
+    if (saida <= entrada) return 'A saída deve ser posterior à entrada.'
+    return null
+  }
   const formatDayLabel = (date: Date) => `${weekdays[date.getDay()]} - ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`
   const formatPeriodRange = (start: Date, end: Date) => {
     return `${pad2(start.getDate())}/${pad2(start.getMonth() + 1)}/${start.getFullYear()} - ${pad2(end.getDate())}/${pad2(end.getMonth() + 1)}/${end.getFullYear()}`
   }
   const createRowForDate = (date: Date) => ({
+    data: formatInputDate(date),
     dias: formatDayLabel(date),
     registros: '-',
     jornada: '08:00 - 12:00 - 13:00 - 17:00',
     ht: '00:00',
     hn: '08:00',
     he: '00:00',
-    hf: '00:00',
-    saldo: '+ 00:00',
+    he50: '00:00',
+    he100: '00:00',
+    hf: '08:00',
+    saldo: formatBalance(-8 * 60),
     incidentes: 'Sem registro',
     motivo: '',
   })
@@ -74,7 +255,10 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
   const [endDate, setEndDate] = React.useState<Date>(() => new Date())
   const [startDateInput, setStartDateInput] = React.useState<string>(() => formatInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)))
   const [endDateInput, setEndDateInput] = React.useState<string>(() => formatInputDate(new Date()))
-  const [colWidths, setColWidths] = React.useState<number[]>([])
+  const [dateRangeError, setDateRangeError] = React.useState('')
+  const [colWidths, setColWidths] = React.useState<number[]>(() =>
+    [100, 220, 220, 72, 72, 72, 86, 92, 72, 84, 112, 150]
+  )
   const [rows, setRows] = React.useState<Array<Record<string, string>>>(() => buildRowsBetweenDates(new Date(new Date().getFullYear(), new Date().getMonth(), 1), new Date()))
   const [searchName, setSearchName] = React.useState('')
   const [selectedTeam, setSelectedTeam] = React.useState<string>('')
@@ -87,6 +271,9 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
   const [registroModalOtherReason, setRegistroModalOtherReason] = React.useState('')
   const [registroModalOtherReasonError, setRegistroModalOtherReasonError] = React.useState(false)
   const [registroModalPeriodErrors, setRegistroModalPeriodErrors] = React.useState<Record<string, string>>({})
+  const [registroModalHe50, setRegistroModalHe50] = React.useState('')
+  const [registroModalHe100, setRegistroModalHe100] = React.useState('')
+  const [registroModalOvertimeError, setRegistroModalOvertimeError] = React.useState('')
   const [registroModalReasonOptions] = React.useState<Array<{ label: string; value: string }>>([
     { label: 'Selecione', value: '' },
     { label: 'Esqueci de registrar', value: 'Esqueci de registrar' },
@@ -94,7 +281,7 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
     { label: 'Outro', value: 'Outro' },
   ])
   const [registroModalFile, setRegistroModalFile] = React.useState<File | null>(null)
-  const [registroModalPeriods, setRegistroModalPeriods] = React.useState<Array<{ id: string; entradaData: string; entradaHora: string; saidaData: string; saidaHora: string }>>([])
+  const [registroModalPeriods, setRegistroModalPeriods] = React.useState<PlanilhaPeriod[]>([])
   const [employeePage, setEmployeePage] = React.useState(0)
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string | null>(() => employees[0]?.id ?? null)
 
@@ -112,9 +299,91 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
   }, [employees, appliedSearchName, appliedSelectedTeam, teams])
 
   const selectedEmployee = filteredEmployees.find((emp) => emp.id === selectedEmployeeId) ?? filteredEmployees[0] ?? employees[0]
+  const selectedShiftWeek = React.useMemo(() => {
+    if (!selectedEmployee?.turno) return null
+    const stored = localStorage.getItem('turnos')
+    const shifts = stored ? JSON.parse(stored) as Array<{ nome: string; semana?: ShiftWeekDay[] }> : []
+    return shifts.find((shift) => shift.nome === selectedEmployee.turno)?.semana ?? null
+  }, [selectedEmployee?.turno])
   const [hoveredCell, setHoveredCell] = React.useState<{row: number; col: number} | null>(null)
   const [editingCell, setEditingCell] = React.useState<{row: number; col: number} | null>(null)
-  const [showHTTooltip, setShowHTTooltip] = React.useState(false)
+  const readSavedPlanilhaRecords = (): SavedPlanilhaRecord[] => {
+    const stored = localStorage.getItem('planilha_horario_registros')
+    return stored ? JSON.parse(stored) as SavedPlanilhaRecord[] : []
+  }
+
+  const savePlanilhaRecord = (
+    employeeId: string,
+    row: Record<string, string>,
+    details?: Partial<Pick<SavedPlanilhaRecord, 'type' | 'reason' | 'otherReason' | 'periods'>>
+  ) => {
+    const records = readSavedPlanilhaRecords()
+    const index = records.findIndex((record) => record.employeeId === employeeId && record.date === row.data)
+    const previous = index >= 0 ? records[index] : undefined
+    const nextRecord: SavedPlanilhaRecord = {
+      employeeId,
+      date: row.data,
+      row,
+      type: details?.type ?? previous?.type ?? 'ajustes',
+      reason: details?.reason ?? previous?.reason ?? '',
+      otherReason: details?.otherReason ?? previous?.otherReason ?? '',
+      periods: details?.periods ?? previous?.periods ?? [],
+    }
+
+    if (index >= 0) {
+      records[index] = nextRecord
+    } else {
+      records.push(nextRecord)
+    }
+
+    localStorage.setItem('planilha_horario_registros', JSON.stringify(records))
+  }
+
+  React.useLayoutEffect(() => {
+    const baseRows = buildRowsBetweenDates(startDate, endDate)
+    if (!selectedEmployee) {
+      setRows(baseRows)
+      return
+    }
+
+    const savedByDate = new Map(
+      readSavedPlanilhaRecords()
+        .filter((record) => record.employeeId === selectedEmployee.id)
+        .map((record) => {
+          const workedMinutes = calculateWorkedMinutes(record.periods)
+          return [record.date, calculateRowHours(record.row, workedMinutes)] as const
+        })
+    )
+    setRows(baseRows.map((row) => {
+      const date = parseDateFromString(row.data)
+      const shiftDay = date ? selectedShiftWeek?.[date.getDay()] : undefined
+      const isRestDay = Boolean(shiftDay && !shiftDay.mark)
+      const mergedRow: Record<string, string> = { ...row, ...savedByDate.get(row.data), data: row.data }
+      const scheduledRow: Record<string, string> = isRestDay
+        ? { ...mergedRow, jornada: 'Folga', hn: '00:00' }
+        : mergedRow
+      const workedMinutes = parseDurationMinutes(scheduledRow.ht ?? '00:00') ?? 0
+      return calculateRowHours(scheduledRow, workedMinutes)
+    }))
+  }, [startDate, endDate, selectedEmployee?.id, selectedShiftWeek])
+
+  const isAbsenceRow = (row: Record<string, string>) => {
+    const date = parseDateFromString(row.data)
+    if (!date || isDateAfterToday(date) || date.toDateString() === new Date().toDateString()) return false
+
+    const workedMinutes = parseDurationMinutes(row.ht)
+    const requiredMinutes = parseDurationMinutes(row.hn)
+    const incident = row.incidentes?.trim().toLowerCase()
+    if (incident === 'abono' || incident === 'folga') return false
+    if (incident === 'falta') return true
+
+    return Boolean(
+      workedMinutes === 0 &&
+      requiredMinutes !== null &&
+      requiredMinutes > 0 &&
+      row.registros === '-'
+    )
+  }
 
   const startXRef = React.useRef<number>(0)
   const startWidthsRef = React.useRef<number[]>([])
@@ -125,14 +394,7 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
     if (idx === null) return
     const delta = ev.clientX - startXRef.current
     const next = [...startWidthsRef.current]
-    next[idx] = Math.max(idx === 1 ? 140 : 60, startWidthsRef.current[idx] + delta)
-    // ensure 'Registros' (index 1) is at least as wide as 'Jornada prevista' (index 2)
-    if (idx === 2) {
-      next[1] = Math.max(next[1] || 0, next[2])
-    }
-    if (idx === 1) {
-      next[1] = Math.max(next[1], next[2] || 140)
-    }
+    next[idx] = clampColumnWidth(idx, startWidthsRef.current[idx] + delta)
     setColWidths(next)
   }
 
@@ -158,7 +420,6 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
         setCurrentDate(now)
         setEndDate(now)
         setEndDateInput(formatInputDate(now))
-        setRows(buildRowsBetweenDates(startDate, now))
       }
     }, 60_000)
     return () => clearInterval(interval)
@@ -167,42 +428,23 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
   React.useEffect(() => {
     // initialize widths after first paint
     const raf = requestAnimationFrame(() => {
-      // try to load persisted widths
+      const table = tableRef.current
+      if (!table) return
+      const n = headerLabels.length
+      const measuredWidths = Array.from({ length: n }, (_, index) => measureColumnWidth(table, index))
+
       try {
         const raw = localStorage.getItem('planilha_col_widths')
         if (raw) {
           const parsed = JSON.parse(raw) as number[]
           if (Array.isArray(parsed) && parsed.length === headerLabels.length) {
-            // ensure registros >= jornada prevista
-            parsed[1] = Math.max(parsed[1] || 0, parsed[2] || 140)
-            setColWidths(parsed)
+            setColWidths(parsed.map((width, index) => clampColumnWidth(index, width)))
             return
           }
         }
       } catch {}
 
-      const table = tableRef.current
-      if (!table) return
-      const n = headerLabels.length
-      const widths: number[] = new Array(n).fill(80)
-      for (let i = 0; i < n; i++) {
-        let max = 60
-        for (let r = 0; r < table.rows.length; r++) {
-          const row = table.rows[r]
-          const cell = row.cells[i]
-          if (!cell) continue
-          const child = cell.firstElementChild as HTMLElement | null
-          const measureEl = child ?? cell
-          const w = measureEl.scrollWidth
-          if (w > max) max = w
-        }
-        widths[i] = Math.max(i === 1 ? 140 : 80, Math.ceil(max) + 24)
-      }
-      // ensure 'Registros' is at least as wide as 'Jornada prevista'
-      if (widths.length) {
-        widths[1] = Math.max(widths[1], widths[2] || 140)
-        setColWidths(widths)
-      }
+      setColWidths(measuredWidths)
     })
     return () => {
       cancelAnimationFrame(raf)
@@ -219,37 +461,29 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
     } catch {}
   }, [colWidths])
 
+  React.useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const table = tableRef.current
+      if (!table) return
+      const motivoWidth = measureColumnWidth(table, 11)
+      setColWidths((previous) => {
+        if (previous.length !== headerLabels.length) return previous
+        const next = [...previous]
+        next[11] = motivoWidth
+        return next
+      })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [rows])
+
   const autoSize = React.useCallback((index: number) => {
     const table = tableRef.current
     if (!table) return
 
-    let max = 60
-    // iterate all rows and measure the cell content width
-    for (let r = 0; r < table.rows.length; r++) {
-      const row = table.rows[r]
-      const cell = row.cells[index]
-      if (!cell) continue
-      // measure inner content width
-      const child = cell.firstElementChild as HTMLElement | null
-      const measureEl = child ?? cell
-      const w = measureEl.scrollWidth
-      if (w > max) max = w
-    }
-
-    // add some padding buffer
-    let desired = Math.max(index === 1 ? 140 : 60, Math.ceil(max) + 24)
+    const desired = measureColumnWidth(table, index)
     setColWidths((prev) => {
       const next = [...prev]
-      // if autosizing 'Registros', ensure it's not smaller than jornada
-      if (index === 1) {
-        const jornadaW = prev[2] || 140
-        desired = Math.max(desired, jornadaW)
-      }
       next[index] = desired
-      // if autosizing 'Jornada prevista', make 'Registros' at least as wide
-      if (index === 2) {
-        next[1] = Math.max(next[1] || 0, desired)
-      }
       return next
     })
   }, [])
@@ -286,14 +520,22 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
   }
 
   const handleOpenRegistroModal = (rowIndex: number) => {
+    const row = rows[rowIndex]
+    const savedRecord = selectedEmployee
+      ? readSavedPlanilhaRecords().find((record) => record.employeeId === selectedEmployee.id && record.date === row.data)
+      : undefined
     setRegistroModalRow(rowIndex)
-    setRegistroModalType('ajustes')
-    setRegistroModalReason('')
-    setRegistroModalOtherReason('')
+    setRegistroModalType(savedRecord?.type ?? 'ajustes')
+    setRegistroModalReason(savedRecord?.reason ?? '')
+    setRegistroModalOtherReason(savedRecord?.otherReason ?? '')
     setRegistroModalReasonError(false)
     setRegistroModalOtherReasonError(false)
     setRegistroModalPeriodErrors({})
+    setRegistroModalHe50(savedRecord?.row.he50 ?? '')
+    setRegistroModalHe100(savedRecord?.row.he100 ?? '')
+    setRegistroModalOvertimeError('')
     setRegistroModalFile(null)
+    setRegistroModalPeriods(savedRecord?.periods ?? [])
     setHoveredCell(null)
     setEditingCell(null)
   }
@@ -303,6 +545,7 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
     setRegistroModalReasonError(false)
     setRegistroModalOtherReasonError(false)
     setRegistroModalPeriodErrors({})
+    setRegistroModalOvertimeError('')
   }
 
   const handleSubmitRegistroModal = () => {
@@ -316,17 +559,24 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
       return
     }
 
-    const invalidPeriod = registroModalPeriods.find((period) => {
-      const entrada = parseTime(period.entradaHora)
-      const saida = parseTime(period.saidaHora)
-      return entrada === null || saida === null || saida < entrada
-    })
+    const invalidPeriod = registroModalPeriods.find((period) => getPeriodValidationError(period) !== null)
 
     if (invalidPeriod) {
       setRegistroModalPeriodErrors((prev) => ({
         ...prev,
-        [invalidPeriod.id]: 'A saída não pode ser menor que a entrada.'
+        [invalidPeriod.id]: getPeriodValidationError(invalidPeriod) ?? 'Informe datas e horários válidos.'
       }))
+      return
+    }
+
+    const he50Minutes = registroModalType === 'ajustes' && registroModalHe50.trim()
+      ? parseDurationMinutes(registroModalHe50)
+      : 0
+    const he100Minutes = registroModalType === 'ajustes' && registroModalHe100.trim()
+      ? parseDurationMinutes(registroModalHe100)
+      : 0
+    if (he50Minutes === null || he100Minutes === null) {
+      setRegistroModalOvertimeError('Informe durações válidas no formato HH:MM.')
       return
     }
 
@@ -335,24 +585,44 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
       return
     }
 
+    const currentRow = rows[registroModalRow]
+    const calculatedRow = calculateRowHours(currentRow, calculateWorkedMinutes(registroModalPeriods))
+    const availableOvertimeMinutes = parseDurationMinutes(calculatedRow.he) ?? 0
+    const classifiedMinutes = registroModalType === 'ajustes' ? he50Minutes + he100Minutes : 0
+    if (classifiedMinutes > availableOvertimeMinutes) {
+      setRegistroModalOvertimeError('A soma das classificações não pode exceder as horas extras apuradas.')
+      return
+    }
+
     const reasonText = registroModalReason === 'Outro'
       ? `Outro: ${registroModalOtherReason.trim()}`
       : registroModalReason
 
+    const workedMinutes = calculateWorkedMinutes(registroModalPeriods)
     const periodText = registroModalPeriods
       .flatMap((period) => [period.entradaHora, period.saidaHora])
       .filter(Boolean)
       .join(' - ')
 
-    setRows((prevRows) => {
-      const nextRows = [...prevRows]
-      nextRows[registroModalRow] = {
-        ...nextRows[registroModalRow],
-        motivo: reasonText,
-        registros: periodText || nextRows[registroModalRow].registros,
-      }
-      return nextRows
-    })
+    const updatedRow = calculateRowHours({
+      ...currentRow,
+      motivo: reasonText,
+      registros: periodText || '-',
+      incidentes: registroModalType === 'abono' ? 'Abono' : registroModalType === 'folga' ? 'Folga' : 'Ajuste',
+      he50: registroModalType === 'ajustes' ? formatWorkedTime(he50Minutes) : '00:00',
+      he100: registroModalType === 'ajustes' ? formatWorkedTime(he100Minutes) : '00:00',
+    }, workedMinutes)
+    const nextRows = [...rows]
+    nextRows[registroModalRow] = updatedRow
+    if (selectedEmployee) {
+      savePlanilhaRecord(selectedEmployee.id, updatedRow, {
+        type: registroModalType,
+        reason: registroModalReason,
+        otherReason: registroModalOtherReason,
+        periods: registroModalPeriods,
+      })
+    }
+    setRows(nextRows)
 
     handleCloseRegistroModal()
   }
@@ -362,10 +632,10 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
       ...prev,
       {
         id: `period-${Date.now()}`,
-        entradaData: formatInputDate(new Date()),
-        entradaHora: '00:00',
-        saidaData: formatInputDate(new Date()),
-        saidaHora: '00:00',
+        entradaData: registroModalRow !== null ? rows[registroModalRow]?.data ?? formatInputDate(new Date()) : formatInputDate(new Date()),
+        entradaHora: '',
+        saidaData: registroModalRow !== null ? rows[registroModalRow]?.data ?? formatInputDate(new Date()) : formatInputDate(new Date()),
+        saidaHora: '',
       }
     ])
   }
@@ -385,30 +655,41 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
 
     const hours = parseInt(digits.slice(0, 2), 10)
     const minutes = parseInt(digits.slice(2).padEnd(2, '0'), 10)
-    const validHours = Math.min(Math.max(hours, 0), 23)
-    const validMinutes = Math.min(Math.max(minutes, 0), 59)
-
-    return `${String(validHours).padStart(2, '0')}:${String(validMinutes).padStart(2, '0')}`
-  }
-
-  const parseTime = (value: string) => {
-    const match = value.match(/^(\d{2}):(\d{2})$/)
-    if (!match) return null
-    const hours = Number(match[1])
-    const minutes = Number(match[2])
-    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null
-    return hours * 60 + minutes
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
   }
 
   const handleUpdatePeriodo = (id: string, field: string, value: string) => {
     const normalizedValue = field === 'entradaHora' || field === 'saidaHora'
       ? formatTimeInput(value)
       : value
+
+    if (
+      (field === 'entradaHora' || field === 'saidaHora') &&
+      !isValidPartialTime(normalizedValue)
+    ) {
+      setRegistroModalPeriodErrors((prev) => ({
+        ...prev,
+        [id]: 'Horário inválido. Use valores entre 00:00 e 23:59.',
+      }))
+      return
+    }
+
     setRegistroModalPeriods((prev) => prev.map((period) => period.id === id ? { ...period, [field]: normalizedValue } : period))
     setRegistroModalPeriodErrors((prev) => {
-      if (!prev[id]) return prev
+      const currentPeriod = registroModalPeriods.find((period) => period.id === id)
+      if (!currentPeriod) return prev
+      const updatedPeriod = { ...currentPeriod, [field]: normalizedValue }
+      const entradaDate = parseDateFromString(updatedPeriod.entradaData)
+      const saidaDate = parseDateFromString(updatedPeriod.saidaData)
+      const hasFutureDate =
+        (entradaDate !== null && isDateAfterToday(entradaDate)) ||
+        (saidaDate !== null && isDateAfterToday(saidaDate))
       const next = { ...prev }
-      delete next[id]
+      if (hasFutureDate) {
+        next[id] = 'Não é permitido registrar datas posteriores a hoje.'
+      } else {
+        delete next[id]
+      }
       return next
     })
   }
@@ -416,6 +697,16 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
   const handleBlurHoraPeriodo = (id: string, field: 'entradaHora' | 'saidaHora', value: string) => {
     const normalizedValue = normalizeTimeOnBlur(value)
     setRegistroModalPeriods((prev) => prev.map((period) => period.id === id ? { ...period, [field]: normalizedValue } : period))
+    const currentPeriod = registroModalPeriods.find((period) => period.id === id)
+    if (!currentPeriod) return
+
+    const validationError = getPeriodValidationError({ ...currentPeriod, [field]: normalizedValue })
+    setRegistroModalPeriodErrors((prev) => {
+      if (validationError) return { ...prev, [id]: validationError }
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
   }
 
   const handleRemovePeriodo = (id: string) => {
@@ -447,14 +738,19 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
     const parsedStart = parseDateFromString(startDateInput)
     const parsedEnd = parseDateFromString(endDateInput)
 
+    if ((parsedStart && isDateAfterToday(parsedStart)) || (parsedEnd && isDateAfterToday(parsedEnd))) {
+      setDateRangeError('Não é permitido selecionar datas posteriores a hoje.')
+      return
+    }
+
     if (parsedStart && parsedEnd) {
       const normalizedStart = new Date(parsedStart.getFullYear(), parsedStart.getMonth(), parsedStart.getDate())
       const normalizedEnd = new Date(parsedEnd.getFullYear(), parsedEnd.getMonth(), parsedEnd.getDate())
       setStartDate(normalizedStart)
       setEndDate(normalizedEnd)
-      setRows(buildRowsBetweenDates(normalizedStart, normalizedEnd))
     }
 
+    setDateRangeError('')
     setAppliedSearchName(searchName)
     setAppliedSelectedTeam(selectedTeam)
     setEmployeePage(0)
@@ -479,6 +775,38 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
       default: return 'bg-gray-400'
     }
   }
+  const periodBalanceMinutes = rows.reduce((total, row) => {
+    const workedMinutes = parseDurationMinutes(row.ht)
+    const requiredMinutes = parseDurationMinutes(row.hn)
+    return workedMinutes === null || requiredMinutes === null
+      ? total
+      : total + workedMinutes - requiredMinutes
+  }, 0)
+  const overtimeCategoryTotals = rows.reduce(
+    (totals, row) => ({
+      he50: totals.he50 + (parseDurationMinutes(row.he50) ?? 0),
+      he100: totals.he100 + (parseDurationMinutes(row.he100) ?? 0),
+    }),
+    { he50: 0, he100: 0 }
+  )
+  const modalAvailableOvertimeMinutes = registroModalRow === null
+    ? 0
+    : parseDurationMinutes(
+      calculateRowHours(rows[registroModalRow], calculateWorkedMinutes(registroModalPeriods)).he
+    ) ?? 0
+  const rowCounts = rows.reduce(
+    (counts, row) => {
+      const isAbsence = isAbsenceRow(row) || row.incidentes === 'Falta'
+      const incident = row.incidentes?.trim().toLowerCase()
+
+      if (isAbsence) counts.faltas += 1
+      if (incident === 'abono') counts.abonos += 1
+      if (incident === 'ajuste' || incident === 'ajustes') counts.ajustes += 1
+
+      return counts
+    },
+    { faltas: 0, abonos: 0, ajustes: 0 }
+  )
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="bg-white rounded-lg shadow p-6">
@@ -510,8 +838,11 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                   <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">Data Início</label>
                   <DatePicker
                     value={startDateInput}
+                    maxDate={new Date()}
+                    error={Boolean(dateRangeError)}
                     onChange={(value) => {
                       setStartDateInput(value)
+                      setDateRangeError('')
                     }}
                     className="w-full"
                   />
@@ -521,8 +852,11 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                   <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">Data Final</label>
                   <DatePicker
                     value={endDateInput}
+                    maxDate={new Date()}
+                    error={Boolean(dateRangeError)}
                     onChange={(value) => {
                       setEndDateInput(value)
+                      setDateRangeError('')
                     }}
                     className="w-full"
                   />
@@ -551,6 +885,7 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                 Pesquisar
               </button>
               <button className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 hover:border-slate-300">Filtros</button>
+              {dateRangeError ? <p className="w-full text-xs text-red-600">{dateRangeError}</p> : null}
             </div>
 
             <GenericEditModal
@@ -655,6 +990,48 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                       ) : null}
                     </div>
                   ))}
+                </div>
+              ) : null}
+
+              {registroModalType === 'ajustes' ? (
+                <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                  <div className="mb-1 text-sm font-semibold text-slate-700">Classificação de horas extras</div>
+                  <p className="mb-3 text-xs text-slate-600">
+                    Opcional. H.E. apurada: {formatWorkedTime(modalAvailableOvertimeMinutes)}. O restante ficará sem classificação.
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-slate-600">
+                      HE 50% (HH:MM)
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="00:00"
+                        value={registroModalHe50}
+                        onChange={(event) => {
+                          setRegistroModalHe50(event.target.value)
+                          setRegistroModalOvertimeError('')
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600">
+                      HE 100% (HH:MM)
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="00:00"
+                        value={registroModalHe100}
+                        onChange={(event) => {
+                          setRegistroModalHe100(event.target.value)
+                          setRegistroModalOvertimeError('')
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                      />
+                    </label>
+                  </div>
+                  {registroModalOvertimeError ? (
+                    <p className="mt-2 text-xs text-red-600">{registroModalOvertimeError}</p>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -787,15 +1164,19 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                   ) : null}
                 </div>
                 <div className="ml-4 flex gap-2">
-                  <span className="px-3 py-1 rounded-full bg-yellow-50 text-yellow-700 border">0 Ocorrências</span>
-                  <span className="px-3 py-1 rounded-full bg-red-50 text-red-700 border">0 Faltas</span>
-                  <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border">0 Abonos</span>
-                  <span className="px-3 py-1 rounded-full bg-green-50 text-green-700 border">0 Ajustes</span>
+                  <span className="px-3 py-1 rounded-full bg-red-50 text-red-700 border">{rowCounts.faltas} Faltas</span>
+                  <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border">{rowCounts.abonos} Abonos</span>
+                  <span className="px-3 py-1 rounded-full bg-green-50 text-green-700 border">{rowCounts.ajustes} Ajustes</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-4">
-                <div className="text-sm text-red-600">Saldo do período: 00:00</div>
+                <div className={`text-sm ${balanceColorClass(periodBalanceMinutes)}`}>
+                  Saldo do período: {formatBalance(periodBalanceMinutes)}
+                </div>
+                <div className="text-sm text-slate-600">
+                  HE 50%: {formatWorkedTime(overtimeCategoryTotals.he50)} · HE 100%: {formatWorkedTime(overtimeCategoryTotals.he100)}
+                </div>
                 <div className="text-sm text-gray-600 flex items-center gap-2"><MoreHorizontal /> Ações</div>
               </div>
             </div>
@@ -821,12 +1202,14 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                   <thead>
                     <tr className="bg-white/40">
                       {headerLabels.map((label, i) => (
-                        <th key={i} className="relative px-3 py-2 border-b border-r border-gray-300 bg-gray-50 text-left text-slate-600">
-                          <div className="select-none whitespace-nowrap">{label}</div>
+                        <th key={i} className="relative px-2 py-2 border-b border-r border-gray-300 bg-gray-50 text-left text-slate-600">
+                          <div className="select-none whitespace-nowrap" title={headerDescriptions[label]}>
+                            {label}
+                          </div>
                           <div
                             onMouseDown={(e) => startResize(e as any, i)}
                             onDoubleClick={(e) => { e.stopPropagation(); autoSize(i) }}
-                            className="absolute top-0 right-0 h-full w-2 -mr-1 cursor-col-resize"
+                            className="absolute top-0 right-0 z-20 h-full w-3 -mr-1.5 cursor-col-resize"
                             style={{ touchAction: 'none' }}
                           >
                             <div className="h-full w-px bg-gray-300 mx-auto" />
@@ -838,21 +1221,21 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                   <tbody>
                     {rows.map((r, rowIndex) => (
                       <tr key={rowIndex} className="bg-white/10 border-b border-gray-300 hover:bg-sky-100 transition-colors duration-150">
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-500">{formatDias(r.dias)}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 truncate text-slate-500">{formatDias(r.dias)}</td>
                         <td
-                          className="px-3 py-2 border-r border-gray-300 truncate relative text-slate-900"
+                          className="pl-3 pr-1 py-2 border-r border-gray-300 relative text-slate-900"
                           onMouseEnter={() => setHoveredCell({row: rowIndex, col: 1})}
                           onMouseLeave={() => { if (!editingCell) setHoveredCell(null) }}
                         >
-                          <div className={`pr-6 transition-opacity ${hoveredCell?.row === rowIndex && hoveredCell?.col === 1 ? 'opacity-0' : 'opacity-100'}`}>{r.registros}</div>
-                          {(() => {
-                            const st = computeRegistroStatus(r)
-                            const cls = statusClassFor(st)
-                            const title = statusLabelFor(st)
-                            return (
-                              <span title={title} className={`absolute right-2.5 top-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full shadow-sm ring-2 ring-white ${cls}`} />
-                            )
-                          })()}
+                          <div className={`flex min-w-0 items-center gap-0.5 transition-opacity ${hoveredCell?.row === rowIndex && hoveredCell?.col === 1 ? 'opacity-0' : 'opacity-100'}`}>
+                            <span title={r.registros} className="min-w-0 flex-1 whitespace-nowrap">{r.registros}</span>
+                            {(() => {
+                              const st = computeRegistroStatus(r)
+                              const cls = statusClassFor(st)
+                              const title = statusLabelFor(st)
+                              return <span title={title} className={`h-1.5 w-1.5 shrink-0 rounded-full shadow-sm ring-1 ring-white ${cls}`} />
+                            })()}
+                          </div>
                           <button
                             type="button"
                             onClick={() => handleOpenRegistroModal(rowIndex)}
@@ -863,19 +1246,23 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                             Editar registro
                           </button>
                         </td>
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-500">{r.jornada}</td>
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-900">{r.ht}</td>
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-500">{r.hn}</td>
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-500">{r.he}</td>
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-500">{r.hf}</td>
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-500">{r.saldo}</td>
-                        <td className="px-3 py-2 border-r border-gray-300 truncate text-slate-500">{r.incidentes}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 whitespace-nowrap text-slate-500">{r.jornada}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 truncate text-slate-900">{r.ht}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 truncate text-slate-500">{r.hn}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 truncate text-slate-500">{r.he}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 truncate text-slate-500">{r.he50 || '00:00'}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 truncate text-slate-500">{r.he100 || '00:00'}</td>
+                        <td className="px-2 py-2 border-r border-gray-300 truncate text-slate-500">{r.hf}</td>
+                        <td className={`px-2 py-2 border-r border-gray-300 truncate ${balanceColorClass(parseBalanceMinutes(r.saldo))}`}>{r.saldo}</td>
+                        <td className={`px-2 py-2 border-r border-gray-300 truncate ${isAbsenceRow(r) ? 'font-medium text-red-600' : 'text-slate-500'}`}>
+                          {isAbsenceRow(r) ? 'Falta' : r.incidentes}
+                        </td>
                         <td
-                          className="px-3 py-2 relative min-w-0 text-slate-500"
-                          onMouseEnter={() => setHoveredCell({row: rowIndex, col: 9})}
+                          className="px-2 py-2 relative min-w-0 text-slate-500"
+                          onMouseEnter={() => setHoveredCell({row: rowIndex, col: 11})}
                           onMouseLeave={() => { if (!editingCell) setHoveredCell(null) }}
                         >
-                          {editingCell && editingCell.row === rowIndex && editingCell.col === 9 ? (
+                          {editingCell && editingCell.row === rowIndex && editingCell.col === 11 ? (
                             <input
                               autoFocus
                               className="block w-full min-w-0 border rounded px-2 py-1 text-sm"
@@ -883,6 +1270,9 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                               onChange={(e) => {
                                 const next = [...rows]
                                 next[rowIndex] = { ...next[rowIndex], motivo: e.target.value }
+                                if (selectedEmployee) {
+                                  savePlanilhaRecord(selectedEmployee.id, next[rowIndex])
+                                }
                                 setRows(next)
                               }}
                               onBlur={() => { setEditingCell(null); setHoveredCell(null) }}
@@ -895,11 +1285,11 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                             <div className="flex items-center gap-2">
                               {r.motivo ? (
                                 <>
-                                  <span className={`truncate transition-opacity ${hoveredCell?.row === rowIndex && hoveredCell?.col === 9 ? 'opacity-0' : 'opacity-100'}`}>{r.motivo}</span>
+                                  <span className={`truncate transition-opacity ${hoveredCell?.row === rowIndex && hoveredCell?.col === 11 ? 'opacity-0' : 'opacity-100'}`}>{r.motivo}</span>
                                   <button
-                                    onClick={() => setEditingCell({row: rowIndex, col: 9})}
+                                    onClick={() => setEditingCell({row: rowIndex, col: 11})}
                                     disabled={!!editingCell}
-                                    className={`absolute left-1 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-600 transition ${editingCell || !hoveredCell || hoveredCell.row !== rowIndex || hoveredCell.col !== 9 ? 'invisible opacity-0 pointer-events-none' : 'visible opacity-100 pointer-events-auto'}`}
+                                    className={`absolute left-1 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-600 transition ${editingCell || !hoveredCell || hoveredCell.row !== rowIndex || hoveredCell.col !== 11 ? 'invisible opacity-0 pointer-events-none' : 'visible opacity-100 pointer-events-auto'}`}
                                     aria-label="Editar motivo"
                                   >
                                     Editar motivo
@@ -908,9 +1298,9 @@ const PlanilhaHorario: React.FC<PlanilhaHorarioProps> = ({ onNavigate, employees
                               ) : (
                                 <>
                                   <button
-                                    onClick={() => setEditingCell({row: rowIndex, col: 9})}
+                                    onClick={() => setEditingCell({row: rowIndex, col: 11})}
                                     disabled={!!editingCell}
-                                    className={`absolute left-1 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-600 transition ${editingCell || !hoveredCell || hoveredCell.row !== rowIndex || hoveredCell.col !== 9 ? 'invisible opacity-0 pointer-events-none' : 'visible opacity-100 pointer-events-auto'}`}
+                                    className={`absolute left-1 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-600 transition ${editingCell || !hoveredCell || hoveredCell.row !== rowIndex || hoveredCell.col !== 11 ? 'invisible opacity-0 pointer-events-none' : 'visible opacity-100 pointer-events-auto'}`}
                                     aria-label="Editar motivo"
                                   >
                                     Editar motivo

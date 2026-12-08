@@ -133,13 +133,25 @@ export const normalizeDate = (value: unknown): string => {
   return raw
 }
 
+const createValidatedDate = (year: number, month: number, day: number): Date | null => {
+  if (!Number.isInteger(year) || month < 1 || month > 12 || day < 1 || day > 31) return null
+
+  const date = new Date(0)
+  date.setHours(0, 0, 0, 0)
+  date.setFullYear(year, month - 1, day)
+
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null
+  }
+
+  return date
+}
+
 /** Converte string DD/MM/AAAA → Date (hora 00:00). Retorna null se inválida. */
 export const parseDateBR = (value: string): Date | null => {
   if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return null
   const [day, month, year] = value.split('/')
-  const parsed = new Date(`${year}-${month}-${day}T00:00:00`)
-  if (Number.isNaN(parsed.getTime())) return null
-  return parsed
+  return createValidatedDate(Number(year), Number(month), Number(day))
 }
 
 /**
@@ -152,14 +164,12 @@ export const parseDateString = (value: string): Date | null => {
 
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) {
     const [day, month, year] = raw.split('/')
-    const date = new Date(Number(year), Number(month) - 1, Number(day))
-    if (!isNaN(date.getTime())) return date
+    return createValidatedDate(Number(year), Number(month), Number(day))
   }
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     const [year, month, day] = raw.split('-')
-    const date = new Date(Number(year), Number(month) - 1, Number(day))
-    if (!isNaN(date.getTime())) return date
+    return createValidatedDate(Number(year), Number(month), Number(day))
   }
 
   const fallback = new Date(raw)

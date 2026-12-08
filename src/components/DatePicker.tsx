@@ -9,6 +9,7 @@ interface DatePickerProps {
   className?: string
   error?: boolean
   disabled?: boolean
+  maxDate?: Date
   autoOpen?: boolean
   openOnFocus?: boolean
   enterSelectsToday?: boolean
@@ -23,6 +24,7 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(({
   className = '',
   error = false,
   disabled = false,
+  maxDate,
   autoOpen = false,
   openOnFocus = true,
   enterSelectsToday = true,
@@ -88,6 +90,13 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(({
       parsed.getDate() === day
 
     return isSameDate ? parsed : null
+  }
+
+  const isAfterMaxDate = (date: Date) => {
+    if (!maxDate) return false
+    const selectedDay = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+    const maximumDay = new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate())
+    return selectedDay > maximumDay
   }
 
   const syncCalendarStateFromDate = (date: Date) => {
@@ -181,6 +190,7 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(({
   }
 
   const handleDateSelect = (date: Date) => {
+    if (isAfterMaxDate(date)) return
     syncCalendarStateFromDate(date)
     const day = String(date.getDate()).padStart(2, '0')
     const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -386,13 +396,15 @@ const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(({
               for (let day = 1; day <= daysInMonth; day++) {
                 const date = new Date(year, month, day)
                 const isSelected = selectedDate?.toDateString() === date.toDateString()
+                const isDisabledDate = isAfterMaxDate(date)
 
                 days.push(
                   <button
                     key={day}
                     type="button"
                     onClick={() => handleDateSelect(date)}
-                    className={`flex aspect-square items-center justify-center rounded-lg text-sm transition ${isSelected ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-700 hover:bg-blue-50'} border border-transparent focus:outline-none focus:ring-2 focus:ring-blue-100`}
+                    disabled={isDisabledDate}
+                    className={`flex aspect-square items-center justify-center rounded-lg text-sm transition ${isSelected ? 'bg-blue-600 text-white shadow-sm' : isDisabledDate ? 'cursor-not-allowed text-slate-300' : 'text-slate-700 hover:bg-blue-50'} border border-transparent focus:outline-none focus:ring-2 focus:ring-blue-100`}
                   >
                     {day}
                   </button>

@@ -1,8 +1,8 @@
-import React, { useState, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MoreVertical, Edit2, Trash2 } from 'lucide-react'
 import DeleteConfirmModal from '../components/DeleteConfirmModal'
 import { Department } from '../App'
-import { useClickOutside } from '../hooks/useClickOutside'
 
 interface DepartmentsProps {
   onNavigate?: (route: string) => void
@@ -18,32 +18,70 @@ const Departments: React.FC<DepartmentsProps> = ({
   onEditDepartment 
 }) => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
-  const [isActionMenuUpward, setIsActionMenuUpward] = useState(false)
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; nome: string } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
 
-  useClickOutside(menuRef, () => setOpenMenuId(null))
-
-  const resolveActionMenuDirection = (button: HTMLButtonElement) => {
+  const updateActionMenuPosition = () => {
+    const button = menuButtonRef.current
+    if (!button) return
     const rect = button.getBoundingClientRect()
-    const estimatedMenuHeight = 120
-    const margin = 12
-    const spaceBelow = window.innerHeight - rect.bottom - margin
-    const spaceAbove = rect.top - margin
-    const wouldOverflowBottom = rect.bottom + estimatedMenuHeight + margin > window.innerHeight
+    const menuWidth = 176
+    const menuHeight = 80
+    const margin = 8
+    const gap = 8
+    const spaceBelow = window.innerHeight - rect.bottom
+    const spaceAbove = rect.top
+    const openAbove = spaceBelow < menuHeight + gap && spaceAbove > spaceBelow
+    const maxLeft = Math.max(margin, window.innerWidth - menuWidth - margin)
 
-    setIsActionMenuUpward(wouldOverflowBottom && spaceAbove > spaceBelow)
+    setMenuPosition({
+      top: openAbove
+        ? Math.max(margin, rect.top - menuHeight - gap)
+        : Math.min(rect.bottom + gap, window.innerHeight - menuHeight - margin),
+      left: Math.min(Math.max(margin, rect.left + (rect.width - menuWidth) / 2), maxLeft)
+    })
   }
 
   const toggleActionMenu = (id: string, event: React.MouseEvent<HTMLButtonElement>) => {
     if (openMenuId === id) {
       setOpenMenuId(null)
+      setMenuPosition(null)
       return
     }
 
-    resolveActionMenuDirection(event.currentTarget)
+    menuButtonRef.current = event.currentTarget
+    updateActionMenuPosition()
     setOpenMenuId(id)
   }
+
+  useLayoutEffect(() => {
+    if (openMenuId) updateActionMenuPosition()
+  }, [openMenuId])
+
+  useEffect(() => {
+    if (!openMenuId) return
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (menuRef.current?.contains(target) || menuButtonRef.current?.contains(target)) return
+      setOpenMenuId(null)
+      setMenuPosition(null)
+    }
+
+    const handleViewportChange = () => updateActionMenuPosition()
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    window.addEventListener('resize', handleViewportChange)
+    window.addEventListener('scroll', handleViewportChange, true)
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      window.removeEventListener('resize', handleViewportChange)
+      window.removeEventListener('scroll', handleViewportChange, true)
+    }
+  }, [openMenuId])
 
   const handleDelete = (id: string, nome: string) => {
     setPendingDelete({ id, nome })
@@ -60,6 +98,8 @@ const Departments: React.FC<DepartmentsProps> = ({
     setPendingDelete(null)
   }
 
+  const openDepartment = departments.find((department) => department.id === openMenuId)
+
   return (
     <div className="min-h-screen bg-slate-50">
       {pendingDelete && (
@@ -70,6 +110,33 @@ const Departments: React.FC<DepartmentsProps> = ({
           onConfirm={confirmDelete}
           onCancel={cancelDelete}
         />
+      )}
+      {openDepartment && menuPosition && createPortal(
+        <div
+          ref={menuRef}
+          className="fixed z-[100] w-44 rounded-md border border-slate-200 bg-white py-1 shadow-xl"
+          style={{ top: menuPosition.top, left: menuPosition.left }}
+        >
+          <button
+            onClick={() => {
+              onEditDepartment?.(openDepartment.id)
+              setOpenMenuId(null)
+              setMenuPosition(null)
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50"
+          >
+            <Edit2 size={16} />
+            Editar
+          </button>
+          <button
+            onClick={() => handleDelete(openDepartment.id, openDepartment.nome)}
+            className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 transition hover:bg-red-50"
+          >
+            <Trash2 size={16} />
+            Excluir
+          </button>
+        </div>,
+        document.body
       )}
 
       <div className="border-b border-slate-200 bg-white">
@@ -122,35 +189,14 @@ const Departments: React.FC<DepartmentsProps> = ({
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-900">{dept.criadoEm}</td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-500">
-                        <div className="relative" ref={openMenuId === dept.id ? menuRef : null}>
+                        <div className="relative">
                           <button
+                            ref={openMenuId === dept.id ? menuButtonRef : null}
                             onClick={(event) => toggleActionMenu(dept.id, event)}
                             className="rounded-lg p-1.5 transition hover:bg-slate-100"
                           >
                             <MoreVertical size={18} />
                           </button>
-
-                          {openMenuId === dept.id && (
-                            <div className={`absolute right-0 z-50 w-48 max-h-[min(16rem,calc(100vh-2rem))] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-lg ${isActionMenuUpward ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
-                              <button
-                                onClick={() => {
-                                  onEditDepartment?.(dept.id)
-                                  setOpenMenuId(null)
-                                }}
-                                className="flex w-full items-center gap-3 rounded-t-xl px-4 py-3 text-sm text-slate-700 transition hover:bg-slate-50"
-                              >
-                                <Edit2 size={16} />
-                                Editar
-                              </button>
-                              <button
-                                onClick={() => handleDelete(dept.id, dept.nome)}
-                                className="flex w-full items-center gap-3 rounded-b-xl px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
-                              >
-                                <Trash2 size={16} />
-                                Excluir
-                              </button>
-                            </div>
-                          )}
                         </div>
                       </td>
                     </tr>

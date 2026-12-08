@@ -4,7 +4,19 @@ import '../pages/shiftRegistrationAnimations.css';
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import '../select-pointer.css';
 import Select from '../components/Select';
+import { formatDateTime } from '../utils/formatters';
 
+const getDaysPresetFromWeekData = (weekData: Array<{ mark: boolean }>) => {
+  const markedDays = weekData.map((item) => Boolean(item.mark))
+  const presets = [
+    { value: 'Dias úteis', days: [false, true, true, true, true, true, false] },
+    { value: 'Seg - Sab', days: [false, true, true, true, true, true, true] },
+    { value: 'Fim de semana', days: [true, false, false, false, false, false, true] },
+    { value: 'Todos os dias', days: [true, true, true, true, true, true, true] },
+  ]
+
+  return presets.find(({ days }) => days.every((included, index) => markedDays[index] === included))?.value || 'Personalizado'
+}
 
 interface ShiftRegistrationProps {
   onNavigate?: (route: string) => void;
@@ -22,6 +34,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
   const [observation, setObservation] = useState("");
   const [fixedSchedule, setFixedSchedule] = useState("Não");
   const [step, setStep] = useState(1);
+  const [stepTwoScheduleChanged, setStepTwoScheduleChanged] = useState(false);
   const [startWork, setStartWork] = useState("");
   const [endWork, setEndWork] = useState("");
   const [startBreak, setStartBreak] = useState("");
@@ -34,7 +47,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
     endBreak: false,
   });
   const [weekData, setWeekData] = useState([
-    { day: "Dom", start: "00:00", end: "00:00", breakStart: "", breakEnd: "", mark: false },
+    { day: "Dom", start: "", end: "", breakStart: "", breakEnd: "", mark: false },
     { day: "Seg", start: startWork, end: endWork, breakStart: startBreak, breakEnd: endBreak, mark: true },
     { day: "Ter", start: startWork, end: endWork, breakStart: startBreak, breakEnd: endBreak, mark: true },
     { day: "Qua", start: startWork, end: endWork, breakStart: startBreak, breakEnd: endBreak, mark: true },
@@ -53,7 +66,12 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
       setObservation(editingShift.observacao || "");
       setIgnoreHolidays(editingShift.ignoreHolidays || "Não");
       if (editingShift.semana && Array.isArray(editingShift.semana)) {
-        setWeekData(editingShift.semana);
+        setWeekData(editingShift.semana.map((item) => ({
+          ...item,
+          ...(item.mark ? {} : { start: "", end: "", breakStart: "", breakEnd: "" }),
+        })));
+        setDaysPreset(getDaysPresetFromWeekData(editingShift.semana));
+        setStepTwoScheduleChanged(false);
         // Preenche campos principais com valores da semana (Segunda)
         const seg = editingShift.semana[1];
         setStartWork(seg?.start || "");
@@ -65,6 +83,8 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
       setStep(1);
     } else {
       // Gera código automático ao abrir tela
+      setDaysPreset("Dias úteis");
+      setStepTwoScheduleChanged(false);
       const turnos = JSON.parse(localStorage.getItem('turnos') || '[]');
       const codes = turnos.map((t: any) => parseInt(t.codigo) || 0);
       const maxCode = codes.length > 0 ? Math.max(...codes) : 0;
@@ -105,11 +125,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
     const originalCode = editingShift?.codigo || code;
     const existingIndex = turnos.findIndex((t: any) => t.codigo === originalCode);
     const today = new Date().toLocaleDateString('pt-BR');
-    const updatedAt = new Date().toLocaleString('pt-BR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    const updatedAt = formatDateTime(new Date());
 
     const baseShift = existingIndex >= 0 ? turnos[existingIndex] : {};
 
@@ -159,6 +175,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
 
   function isDayIncludedByPreset(preset: string, dayIndex: number) {
     // weekData indexes: 0=Dom, 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sab
+    if (preset === 'Personalizado') return Boolean(weekData[dayIndex]?.mark);
     if (preset === 'Todos os dias') return true;
     if (preset === 'Dias úteis') return dayIndex >= 1 && dayIndex <= 5;
     if (preset === 'Seg - Sab') return dayIndex >= 1 && dayIndex <= 6;
@@ -183,10 +200,10 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
 
       return {
         ...item,
-        start: '00:00',
-        end: '00:00',
-        breakStart: '00:00',
-        breakEnd: '00:00',
+        start: '',
+        end: '',
+        breakStart: '',
+        breakEnd: '',
         mark: false,
       };
     });
@@ -361,6 +378,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 value={startWork}
                 onChange={e => {
                   handleTimeInput(e.target.value, setStartWork);
+                  setStepTwoScheduleChanged(true)
                   setStep2Errors((prev) => ({ ...prev, startWork: false }));
                   if (e.target.value.length === 5) {
                     document.getElementById('endWorkInput')?.focus();
@@ -368,7 +386,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 }}
                 inputMode="numeric"
                 pattern="^([0-1][0-9]|2[0-3]):[0-5][0-9]$"
-                placeholder="00:00"
+                placeholder="__:__"
                 maxLength={5}
                 onKeyDown={e => {
                   if (e.key === 'Enter') {
@@ -386,6 +404,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 value={endWork}
                 onChange={e => {
                   handleTimeInput(e.target.value, setEndWork);
+                  setStepTwoScheduleChanged(true)
                   setStep2Errors((prev) => ({ ...prev, endWork: false }));
                   if (e.target.value.length === 5) {
                     document.getElementById('startBreakInput')?.focus();
@@ -393,7 +412,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 }}
                 inputMode="numeric"
                 pattern="^([0-1][0-9]|2[0-3]):[0-5][0-9]$"
-                placeholder="00:00"
+                placeholder="__:__"
                 maxLength={5}
                 onKeyDown={e => {
                   if (e.key === 'Enter') {
@@ -407,12 +426,16 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
               <label className="block text-sm font-medium mb-1">Dias</label>
               <Select
                 value={daysPreset}
-                onChange={(value) => setDaysPreset(String(value))}
+                onChange={(value) => {
+                  setDaysPreset(String(value))
+                  setStepTwoScheduleChanged(true)
+                }}
                 options={[
                   { label: 'Dias úteis', value: 'Dias úteis' },
                   { label: 'Seg - Sab', value: 'Seg - Sab' },
                   { label: 'Fim de semana', value: 'Fim de semana' },
-                  { label: 'Todos os dias', value: 'Todos os dias' }
+                  { label: 'Todos os dias', value: 'Todos os dias' },
+                  ...(editingShift ? [{ label: 'Personalizado', value: 'Personalizado' }] : [])
                 ]}
               />
             </div>
@@ -426,6 +449,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 value={startBreak}
                 onChange={e => {
                   handleTimeInput(e.target.value, setStartBreak);
+                  setStepTwoScheduleChanged(true)
                   setStep2Errors((prev) => ({ ...prev, startBreak: false }));
                   if (e.target.value.length === 5) {
                     document.getElementById('endBreakInput')?.focus();
@@ -433,7 +457,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 }}
                 inputMode="numeric"
                 pattern="^([0-1][0-9]|2[0-3]):[0-5][0-9]$"
-                placeholder="00:00"
+                placeholder="__:__"
                 maxLength={5}
                 onKeyDown={e => {
                   if (e.key === 'Enter') {
@@ -451,6 +475,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 value={endBreak}
                 onChange={e => {
                   handleTimeInput(e.target.value, setEndBreak);
+                  setStepTwoScheduleChanged(true)
                   setStep2Errors((prev) => ({ ...prev, endBreak: false }));
                   if (e.target.value.length === 5) {
                     document.getElementById('diasSelect')?.focus();
@@ -458,7 +483,7 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 }}
                 inputMode="numeric"
                 pattern="^([0-1][0-9]|2[0-3]):[0-5][0-9]$"
-                placeholder="00:00"
+                placeholder="__:__"
                 maxLength={5}
                 onKeyDown={e => {
                   if (e.key === 'Enter') {
@@ -476,7 +501,9 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                 if (!validateStep2Schedule()) {
                   return;
                 }
-                setWeekData(buildWeekDataFromStepTwo());
+                if (!editingShift || stepTwoScheduleChanged) {
+                  setWeekData(buildWeekDataFromStepTwo());
+                }
                 setStep(3);
               }}
             >Continuar</button>
@@ -541,33 +568,42 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                     </td>
                     <td className="px-2 py-2">
                       <input
+                        id={`summary-start-${idx}`}
                         className="w-full px-2 py-1 rounded bg-gray-300 text-gray-700 font-semibold"
-                        value={item.start}
+                        value={item.start === '00:00' ? '' : item.start}
                         onChange={e => {
                           let value = e.target.value.replace(/\D/g, "");
                           if (value.length > 4) value = value.slice(0, 4);
                           let masked = value;
                           if (value.length > 2) masked = value.slice(0, 2) + ":" + value.slice(2);
-                          const newData = [...weekData];
+                          const newData = weekData.map((day) => ({ ...day }));
                           newData[idx].start = masked;
+                          if (value.length > 0) newData[idx].mark = true;
                           setWeekData(newData);
+                          if (value.length === 4) {
+                            document.getElementById(`summary-break-start-${idx}`)?.focus();
+                          }
                         }}
-                        placeholder="00:00"
+                        placeholder="__:__"
                         maxLength={5}
                       />
                     </td>
                     <td className="px-2 py-2">
                       <input
+                        id={`summary-break-start-${idx}`}
                         className="w-full px-2 py-1 rounded bg-gray-100 text-gray-700"
-                        value={item.breakStart}
+                        value={item.breakStart === '00:00' ? '' : item.breakStart}
                         onChange={e => {
                           let value = e.target.value.replace(/\D/g, "");
                           if (value.length > 4) value = value.slice(0, 4);
                           let masked = value;
                           if (value.length > 2) masked = value.slice(0, 2) + ":" + value.slice(2);
-                          const newData = [...weekData];
+                          const newData = weekData.map((day) => ({ ...day }));
                           newData[idx].breakStart = masked;
                           setWeekData(newData);
+                          if (value.length === 4) {
+                            document.getElementById(`summary-break-end-${idx}`)?.focus();
+                          }
                         }}
                         placeholder="__:__"
                         maxLength={5}
@@ -575,16 +611,20 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                     </td>
                     <td className="px-2 py-2">
                       <input
+                        id={`summary-break-end-${idx}`}
                         className="w-full px-2 py-1 rounded bg-gray-100 text-gray-700"
-                        value={item.breakEnd}
+                        value={item.breakEnd === '00:00' ? '' : item.breakEnd}
                         onChange={e => {
                           let value = e.target.value.replace(/\D/g, "");
                           if (value.length > 4) value = value.slice(0, 4);
                           let masked = value;
                           if (value.length > 2) masked = value.slice(0, 2) + ":" + value.slice(2);
-                          const newData = [...weekData];
+                          const newData = weekData.map((day) => ({ ...day }));
                           newData[idx].breakEnd = masked;
                           setWeekData(newData);
+                          if (value.length === 4) {
+                            document.getElementById(`summary-end-${idx}`)?.focus();
+                          }
                         }}
                         placeholder="__:__"
                         maxLength={5}
@@ -592,18 +632,23 @@ const ShiftRegistration: React.FC<ShiftRegistrationProps> = ({ onNavigate, editi
                     </td>
                     <td className="px-2 py-2">
                       <input
+                        id={`summary-end-${idx}`}
                         className="w-full px-2 py-1 rounded bg-gray-300 text-gray-700 font-semibold"
-                        value={item.end}
+                        value={item.end === '00:00' ? '' : item.end}
                         onChange={e => {
                           let value = e.target.value.replace(/\D/g, "");
                           if (value.length > 4) value = value.slice(0, 4);
                           let masked = value;
                           if (value.length > 2) masked = value.slice(0, 2) + ":" + value.slice(2);
-                          const newData = [...weekData];
+                          const newData = weekData.map((day) => ({ ...day }));
                           newData[idx].end = masked;
+                          if (value.length > 0) newData[idx].mark = true;
                           setWeekData(newData);
+                          if (value.length === 4 && idx < weekData.length - 1) {
+                            document.getElementById(`summary-start-${idx + 1}`)?.focus();
+                          }
                         }}
-                        placeholder="00:00"
+                        placeholder="__:__"
                         maxLength={5}
                       />
                     </td>

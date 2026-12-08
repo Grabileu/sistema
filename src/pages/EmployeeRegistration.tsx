@@ -4,7 +4,7 @@ import { formatCPF, formatDateTime, formatPIS, focusNext, handleKeyDown } from '
 import { Employee, Position, Team, BusinessUnit } from '../App';
 import Select from '../components/Select';
 import DatePicker from '../components/DatePicker';
-import { Search } from 'lucide-react';
+import { Eye, EyeOff, Search } from 'lucide-react';
 
 interface EmployeeRegistrationProps {
   onNavigate?: (route: string) => void;
@@ -27,6 +27,11 @@ const ensureCurrentOption = (
   return [...options, { label: currentLabel, value: currentValue }];
 };
 
+const normalizeMatricula = (value: string) => {
+  const normalized = value.trim().toLowerCase();
+  return /^\d+$/.test(normalized) ? normalized.replace(/^0+(?=\d)/, '') : normalized;
+};
+
 const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({ 
   onNavigate, 
   onAddEmployee,
@@ -40,6 +45,8 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
   const [novaSenha, setNovaSenha] = useState('');
   const [showPinModal, setShowPinModal] = useState(false);
   const [novoPin, setNovoPin] = useState('');
+  const [showAccessPassword, setShowAccessPassword] = useState(false);
+  const [showAccessPin, setShowAccessPin] = useState(false);
   
   // Refs para navegação entre inputs
   const matriculaRef = useRef<HTMLInputElement>(null);
@@ -56,7 +63,6 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
   const equipeRef = useRef<HTMLButtonElement>(null);
   const cargoRef = useRef<HTMLButtonElement>(null);
   const turnoRef = useRef<HTMLButtonElement>(null);
-  const criarDiasRef = useRef<HTMLInputElement>(null);
   const finishButtonRef = useRef<HTMLButtonElement>(null);
   
   const [formData, setFormData] = useState({
@@ -72,7 +78,6 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
     equipe: '',
     cargo: '',
     turno: '',
-    criarDiasApartirDe: '03/02/2026',
     loja: '',
     senha: '',
     pin: '',
@@ -157,11 +162,10 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
         dataNascimento: editingEmployee.dataNascimento || '',
         isCLT: editingEmployee.isCLT || '',
         pis: editingEmployee.pis || '',
-        dataAdmissao: editingEmployee.dataAdmissao || '03/02/2026',
+        dataAdmissao: editingEmployee.dataAdmissao || '',
         equipe: editingEmployee.equipe || '',
         cargo: editingEmployee.cargo || '',
         turno: editingEmployee.turno || '',
-        criarDiasApartirDe: editingEmployee.criarDiasApartirDe || '03/02/2026',
         loja: editingEmployee.loja || '',
         senha: '',
         pin: '',
@@ -171,6 +175,7 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
       setCurrentStep(1);
       setErrors((prev) => ({
         ...prev,
+        matricula: false,
         nomeCompleto: false,
         email: false,
         cpf: false,
@@ -181,12 +186,18 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
         equipe: false,
         cargo: false,
         turno: false,
-        criarDiasApartirDe: false,
         loja: false
       }));
     } else {
       // new record: auto-generate sequential matricula and clear form
-      const next = employees.length + 1;
+      const usedMatriculas = new Set(
+        employees.map((employee) => normalizeMatricula(employee.matricula))
+      );
+      let next = 1;
+      while (usedMatriculas.has(normalizeMatricula(String(next).padStart(2, '0')))) {
+        next += 1;
+      }
+
       setFormData({
         matricula: String(next).padStart(2, '0'),
         nomeCompleto: '',
@@ -196,11 +207,10 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
         dataNascimento: '',
         isCLT: '',
         pis: '',
-        dataAdmissao: '03/02/2026',
+        dataAdmissao: '',
         equipe: '',
         cargo: '',
         turno: '',
-        criarDiasApartirDe: '03/02/2026',
         loja: '',
         senha: '',
         pin: '',
@@ -210,6 +220,7 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
       setCurrentStep(1);
       setErrors((prev) => ({
         ...prev,
+        matricula: false,
         nomeCompleto: false,
         email: false,
         cpf: false,
@@ -220,7 +231,6 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
         equipe: false,
         cargo: false,
         turno: false,
-        criarDiasApartirDe: false,
         loja: false
       }));
     }
@@ -263,6 +273,7 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
   }, [editingEmployee]);
 
   const [errors, setErrors] = useState<{
+    matricula: boolean | 'duplicate';
     nomeCompleto: boolean;
     email: boolean | string;
     cpf: boolean;
@@ -274,8 +285,8 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
     equipe: boolean;
     cargo: boolean;
     turno: boolean;
-    criarDiasApartirDe: boolean;
   }>({
+    matricula: false,
     nomeCompleto: false,
     email: false,
     cpf: false,
@@ -286,36 +297,63 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
     dataAdmissao: false,
     equipe: false,
     cargo: false,
-    turno: false,
-    criarDiasApartirDe: false
+    turno: false
   });
+
+  const normalizedMatricula = normalizeMatricula(formData.matricula);
+  const hasDuplicateMatricula = Boolean(normalizedMatricula) && employees.some(
+    (employee) =>
+      employee.id !== editingEmployee?.id &&
+      normalizeMatricula(employee.matricula) === normalizedMatricula
+  );
+  const canContinueFromStep1 =
+    Boolean(normalizedMatricula) &&
+    !hasDuplicateMatricula &&
+    Boolean(formData.nomeCompleto.trim()) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim()) &&
+    Boolean(formData.cpf) &&
+    Boolean(formData.genero) &&
+    Boolean(formData.dataNascimento) &&
+    Boolean(formData.isCLT);
+
+  const getStep2Errors = () => ({
+    dataAdmissao: !formData.dataAdmissao,
+    loja: !formData.loja,
+    equipe: !formData.equipe,
+    cargo: !formData.cargo,
+    turno: !formData.turno
+  });
+
+  const canContinueFromStep2 = !Object.values(getStep2Errors()).some(Boolean);
+
+  const validateStep2 = () => {
+    const step2Errors = getStep2Errors();
+    setErrors((prev) => ({ ...prev, ...step2Errors }));
+    return !Object.values(step2Errors).some(Boolean);
+  };
 
   const handleNext = () => {
     if (currentStep === 1) {
-      // Validação dos campos obrigatórios da etapa 1
       let emailError: boolean | string = false;
-      if (!formData.email) {
+      if (!formData.email.trim()) {
         emailError = 'required';
-      } else if (!formData.email.includes('@')) {
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
         emailError = 'invalid';
       }
 
-      // apenas campos da etapa 1 devem ser verificados aqui;
-      // os campos da etapa 2 já são validados em handleFinish
       const step1Errors = {
-        nomeCompleto: !formData.nomeCompleto,
+        matricula: !normalizedMatricula ? true : hasDuplicateMatricula ? 'duplicate' as const : false,
+        nomeCompleto: !formData.nomeCompleto.trim(),
         email: emailError,
         cpf: !formData.cpf,
         genero: !formData.genero,
         dataNascimento: !formData.dataNascimento,
-        isCLT: !formData.isCLT,
-        loja: false // mantenho mas não conta para validação
+        isCLT: !formData.isCLT
       };
 
-      // mescla com quaisquer erros já existentes de etapas posteriores
       setErrors((prev) => ({ ...prev, ...step1Errors }));
 
-      if (Object.values(step1Errors).some(error => error)) {
+      if (Object.values(step1Errors).some(Boolean)) {
         return;
       }
     }
@@ -325,18 +363,15 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
     }
   };
 
+  const handleProceedToAccess = () => {
+    if (validateStep2()) {
+      setCurrentStep(3);
+    }
+  };
+
   const handleFinish = () => {
-    // Validação dos campos obrigatórios da etapa 2
-    const finishErrors = {
-      dataAdmissao: !formData.dataAdmissao,
-      loja: !formData.loja, // now required
-      equipe: !formData.equipe,
-      cargo: !formData.cargo,
-      turno: !formData.turno,
-      criarDiasApartirDe: !formData.criarDiasApartirDe
-    };
-    if (Object.values(finishErrors).some(error => error)) {
-      setErrors((prev) => ({ ...prev, ...finishErrors }));
+    if (!validateStep2()) {
+      setCurrentStep(2);
       return;
     }
     const now = new Date();
@@ -379,7 +414,6 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
         turno: formData.turno,
         ultimoAcesso: dateTime,
         ultimoRegistro: dateTime,
-        criarDiasApartirDe: formData.criarDiasApartirDe,
         loja: formData.loja
       };
       onAddEmployee(newEmployee);
@@ -414,11 +448,13 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
           </button>
           <button
             type="button"
-            className={`flex items-center gap-3 px-6 py-3 rounded-lg focus:outline-none transition ${currentStep === 2 ? 'bg-white shadow' : 'bg-gray-200'} ${Boolean(formData.nomeCompleto) && Boolean(formData.email) && Boolean(formData.cpf) && Boolean(formData.genero) && Boolean(formData.dataNascimento) && Boolean(formData.isCLT) ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
-            disabled={currentStep === 2 || !(Boolean(formData.nomeCompleto) && Boolean(formData.email) && Boolean(formData.cpf) && Boolean(formData.genero) && Boolean(formData.dataNascimento) && Boolean(formData.isCLT))}
+            className={`flex items-center gap-3 px-6 py-3 rounded-lg focus:outline-none transition ${currentStep === 2 ? 'bg-white shadow' : 'bg-gray-200'} ${canContinueFromStep1 ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
+            disabled={currentStep === 2 || !canContinueFromStep1}
             onClick={() => {
-              if (Boolean(formData.nomeCompleto) && Boolean(formData.email) && Boolean(formData.cpf) && Boolean(formData.genero) && Boolean(formData.dataNascimento) && Boolean(formData.isCLT)) {
-                setCurrentStep(2)
+              if (currentStep === 1) {
+                handleNext();
+              } else {
+                setCurrentStep(2);
               }
             }}
           >
@@ -429,10 +465,10 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
           </button>
           <button
             type="button"
-            className={`flex items-center gap-3 px-6 py-3 rounded-lg focus:outline-none transition ${currentStep === 3 ? 'bg-white shadow' : 'bg-gray-200'} ${Boolean(formData.dataAdmissao) && Boolean(formData.loja) && Boolean(formData.equipe) && Boolean(formData.cargo) && Boolean(formData.turno) ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
-            disabled={currentStep === 3 || !(Boolean(formData.dataAdmissao) && Boolean(formData.loja) && Boolean(formData.equipe) && Boolean(formData.cargo) && Boolean(formData.turno))}
+            className={`flex items-center gap-3 px-6 py-3 rounded-lg focus:outline-none transition ${currentStep === 3 ? 'bg-white shadow' : 'bg-gray-200'} ${canContinueFromStep1 && canContinueFromStep2 ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
+            disabled={currentStep === 3 || !canContinueFromStep1 || !canContinueFromStep2}
             onClick={() => {
-              if (Boolean(formData.dataAdmissao) && Boolean(formData.loja) && Boolean(formData.equipe) && Boolean(formData.cargo) && Boolean(formData.turno)) {
+              if (canContinueFromStep1 && validateStep2()) {
                 setCurrentStep(3)
               }
             }}
@@ -464,10 +500,12 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                     value={formData.matricula}
                     onChange={(e) => {
                       setFormData({...formData, matricula: e.target.value});
-                      setErrors({...errors, matricula: false});
+                      setErrors((prev) => ({...prev, matricula: false}));
                     }}
                     className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-500"
                   />
+                  {errors.matricula === true && <p className="text-red-500 text-xs mt-1">Este campo é obrigatório</p>}
+                  {errors.matricula === 'duplicate' && <p className="text-red-500 text-xs mt-1">Já existe um funcionário com esta matrícula</p>}
                 </div>
 
                 {/* Nome completo */}
@@ -746,38 +784,10 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                     value={formData.turno}
                     onChange={(value) => setFormData({...formData, turno: String(value)})}
                     buttonRef={turnoRef}
-                    nextRef={criarDiasRef}
+                    nextRef={finishButtonRef}
                     options={turnoOptions}
                   />
                   {errors.turno && <p className="text-red-500 text-xs mt-1">Este campo é obrigatório</p>}
-                </div>
-
-                {/* Criar dias no sistema a partir de */}
-                <div>
-                  <div className="flex items-center gap-1 mb-2">
-                    <label className="block text-gray-700 text-sm">
-                      Criar dias no sistema a partir de: <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative group">
-                      <svg className="w-4 h-4 text-gray-400 cursor-help" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <div className="absolute left-0 bottom-full mb-2 hidden group-hover:block w-64 p-2 bg-gray-800 text-white text-xs rounded shadow-lg z-10">
-                        ⚠️ Atenção: Esta data não poderá ser modificada após criar o funcionário
-                      </div>
-                    </div>
-                  </div>
-                  <DatePicker
-                    ref={criarDiasRef}
-                    value={formData.criarDiasApartirDe || '03/02/2026'}
-                    onChange={(value) => setFormData({...formData, criarDiasApartirDe: value})}
-                    placeholder="DD/MM/AAAA"
-                    className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900"
-                    enterSelectsToday
-                    nextRef={finishButtonRef}
-                    disabled={!!editingEmployee}
-                  />
-                  {errors.criarDiasApartirDe && <p className="text-red-500 text-xs mt-1">Este campo é obrigatório</p>}
                 </div>
               </div>
 
@@ -791,7 +801,7 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                 </button>
                 <button
                   ref={finishButtonRef}
-                  onClick={() => setCurrentStep(3)}
+                  onClick={handleProceedToAccess}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white px-12 py-3 rounded font-medium"
                 >
                   Próximo
@@ -821,14 +831,25 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                       </button>
                     )}
                   </div>
-                  <p className="text-gray-500 text-xs mb-3">Senha de acesso ao Aplicativo MarQ ou portal colaborador MarQWe</p>
-                  <input
-                    type="password"
-                    value={formData.senha}
-                    onChange={(e) => setFormData({...formData, senha: e.target.value})}
-                    placeholder="••••••••"
-                    className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-400"
-                  />
+                  <p className="text-gray-500 text-xs mb-3">Senha de acesso ao Aplicativo PontoG</p>
+                  <div className="relative">
+                    <input
+                      type={showAccessPassword ? 'text' : 'password'}
+                      value={formData.senha}
+                      onChange={(e) => setFormData({...formData, senha: e.target.value})}
+                      placeholder="••••••••"
+                      className="w-full px-3 py-2 pr-10 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAccessPassword((visible) => !visible)}
+                      aria-label={showAccessPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                      aria-pressed={showAccessPassword}
+                      className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
+                    >
+                      {showAccessPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
                   <p className="text-gray-500 text-xs mt-2">O funcionário pode alterá-la caso necessário.</p>
                 </div>
 
@@ -848,15 +869,27 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                       </button>
                     )}
                   </div>
-                  <p className="text-gray-500 text-xs mb-3">O funcionário irá usar para marcar o ponto no MarQTab</p>
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={formData.pin}
-                    onChange={(e) => setFormData({...formData, pin: e.target.value.replace(/[^0-9]/g, '')})}
-                    placeholder="0000"
-                    className="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-400"
-                  />
+                  <p className="text-gray-500 text-xs mb-3">O funcionário irá usar para marcar o ponto no PontoTab</p>
+                  <div className="relative">
+                    <input
+                      type={showAccessPin ? 'text' : 'password'}
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={formData.pin}
+                      onChange={(e) => setFormData({...formData, pin: e.target.value.replace(/[^0-9]/g, '')})}
+                      placeholder="0000"
+                      className="w-full px-3 py-2 pr-10 bg-gray-100 border border-gray-200 rounded-md text-sm text-gray-900 placeholder-gray-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAccessPin((visible) => !visible)}
+                      aria-label={showAccessPin ? 'Ocultar PIN' : 'Mostrar PIN'}
+                      aria-pressed={showAccessPin}
+                      className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
+                    >
+                      {showAccessPin ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
                   <p className="text-gray-500 text-xs mt-2">Sugerimos o registro dos 4 primeiros números do CPF do funcionário.</p>
                 </div>
               </div>
@@ -936,16 +969,6 @@ const EmployeeRegistration: React.FC<EmployeeRegistrationProps> = ({
                   </div>
                 )}
 
-                <div className="bg-pink-50 border border-pink-200 rounded-lg p-4">
-                  <p className="text-pink-700 text-sm">
-                    <span className="font-semibold">ATENÇÃO:</span> Sua empresa possui muitos funcionários? Nós importamos pra você! Fale com nosso suporte.
-                  </p>
-                </div>
-                <div className="bg-pink-50 border border-pink-200 rounded-lg p-4">
-                  <p className="text-pink-700 text-sm">
-                    <span className="font-semibold">ATENÇÃO:</span> Você sabia que na MarQ, você pode fazer o processo de admissão com todos os documentos online? <button type="button" className="text-blue-600 font-semibold hover:underline">Clique aqui</button> e saiba mais.
-                  </p>
-                </div>
               </div>
 
               {/* Botões */}

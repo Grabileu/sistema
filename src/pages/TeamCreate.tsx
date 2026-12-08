@@ -74,7 +74,9 @@ const TeamCreate: React.FC<TeamCreateProps> = ({ onNavigate, departments, busine
   // Impede adicionar funcionário que já tem equipe
   const availableEmployeesBase = employees.filter((employee) => {
     if (teamEmployeeIds.includes(employee.id)) return false
-    return !employee.equipe || employee.equipe.trim() === ''
+    const belongsToEditedTeam =
+      editingTeam?.employeeIds?.includes(employee.id) || employee.equipe === editingTeam?.nome
+    return !employee.equipe || employee.equipe.trim() === '' || belongsToEditedTeam
   })
   const teamEmployeesBase = employees.filter((e) => teamEmployeeIds.includes(e.id))
 
@@ -98,13 +100,6 @@ const TeamCreate: React.FC<TeamCreateProps> = ({ onNavigate, departments, busine
 
   const moveToAvailable = () => {
     if (selectedTeamIds.length === 0) return
-    // Limpa o campo equipe dos funcionários removidos
-    selectedTeamIds.forEach(id => {
-      const idx = employees.findIndex(e => e.id === id);
-      if (idx !== -1) {
-        employees[idx] = { ...employees[idx], equipe: '' };
-      }
-    });
     setTeamEmployeeIds((prev) => prev.filter((id) => !selectedTeamIds.includes(id)))
     setSelectedTeamIds([])
   }

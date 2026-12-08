@@ -1,5 +1,5 @@
 // Componente para menu de ações dos turnos
-function MenuTurnoActions({ shift, shifts, setShifts, onNavigate, onBlockedDelete, onRequestDelete }) {
+function MenuTurnoActions({ shift, onNavigate, onBlockedDelete, onRequestDelete }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
   useEffect(() => {
@@ -26,13 +26,6 @@ function MenuTurnoActions({ shift, shifts, setShifts, onNavigate, onBlockedDelet
           <button
             onClick={() => {
               setOpen(false);
-              // Atualiza a data/hora de edição
-              const novosTurnos = shifts.map((t) => t.codigo === shift.codigo ? {
-                ...t,
-                atualizadoEm: new Date().toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-              } : t);
-              localStorage.setItem('turnos', JSON.stringify(novosTurnos));
-              setShifts(novosTurnos);
               onNavigate && onNavigate('editar-turno-' + shift.codigo);
             }}
             className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2"
@@ -67,6 +60,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { MoreVertical, Edit2, Trash2, AlertTriangle, X } from 'lucide-react';
 import Select from '../components/Select';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import { formatDateTime } from '../utils/formatters';
 
 interface ShiftsProps {
   onNavigate?: (route: string) => void;
@@ -350,8 +344,6 @@ const Shifts: React.FC<ShiftsProps> = ({ onNavigate }) => {
                         <td className="py-4 text-right">
                           <MenuTurnoActions
                             shift={shift}
-                            shifts={shifts}
-                            setShifts={setShifts}
                             onNavigate={onNavigate}
                             onBlockedDelete={(turnoNome, linkedEmployees) => {
                               setBlockedShiftDelete({ turnoNome, employees: linkedEmployees })
